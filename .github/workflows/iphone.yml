@@ -5,7 +5,7 @@ name: iPhone app
 on:
   workflow_dispatch:
   push:
-    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'ios/**']
+    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'ios/**', '.github/workflows/iphone.yml']
 
 permissions:
   contents: read
@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   iphone:
-    runs-on: macos-26
+    # Intel, because GitHub's Apple-chip Macs were too busy to take the job.
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
