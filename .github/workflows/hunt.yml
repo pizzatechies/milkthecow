@@ -1,0 +1,17 @@
+# Temporary: which change in 1.6.2 stops the simulated phone?
+name: Hunt
+on: { push: { paths: ['.github/workflows/hunt.yml', 'tools/hunt/**'] } }
+permissions: { contents: read }
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { without: [asis, fivelooks, longlight, nowarm, tamewarm, nocost, sky256, checkshaders, noglue] } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: python3 tools/hunt/patch.py ${{ matrix.without }} && npm ci && npm run sync && cd android && ./gradlew -q assembleDebug
+      - run: bash tools/hunt/run.sh ${{ matrix.without }}
