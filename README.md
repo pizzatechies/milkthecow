@@ -39,4 +39,27 @@ npm test
 The tests include simulated players, which check that every morning can be won by a steady hand and lost by a masher.
 Set `BALANCE=1` to print how they did.
 
-three.js 0.187.0 is bundled in `vendor/` under its MIT licence.
+## Phone apps
+
+`android/` and `ios/` wrap the same game with Capacitor. The app ID is `com.pizzatechies.milkthecow`;
+it cannot change once an app is in a store, so settle it before then (it is in `capacitor.config.json`,
+`android/app/build.gradle` and the Xcode project).
+
+Every push that touches the game builds both apps on GitHub. Open the run under Actions and look for
+Artifacts: `apk`, `ipa`, and pictures of each app running in a simulated phone.
+
+To build the APK yourself you need Node 24, Java 21 and the Android SDK:
+
+```bash
+npm ci && npm run apk
+```
+
+- **APK:** signed with a throwaway test key unless you add `android/keystore.properties` (see `android/app/build.gradle`).
+  An APK signed with a different key will not install over an old one; uninstall first, which clears progress.
+- **IPA:** unsigned. An iPhone will not open it until it is signed with an Apple account, either by a
+  sideloading tool or by opening `ios/App/App.xcodeproj` in Xcode and choosing your team.
+- **Icons:** `python3 tools/icons.py` recuts them all from `tools/daisy.png`.
+
+## Licences
+
+three.js 0.187.0 is bundled in `vendor/` (MIT). Modak and Baloo 2 are bundled in `fonts/` (SIL Open Font License).
