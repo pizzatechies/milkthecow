@@ -1,0 +1,11 @@
+{
+  "name": "milkthecow",
+  "version": "1.0.0",
+  "description": "A 3D game about milking cows, in the browser",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test \"test/*.test.js\""
+  }
+}

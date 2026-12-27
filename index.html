@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Milk the Cow</title>
+<meta name="claude:search" content="A 3D farm game played in the browser. Milk a herd of clay-model cows by hand, taking turns with left and right in each cow's own rhythm, before the milk truck reaches the gate. Dodge kicks, shoo flies, squirt the barn cat, and spend milk money at the farm shop over a seven-day week. Cosy rhythm and timing game, works with keyboard, mouse or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#6d8ce6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Modak&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body data-screen="loading">
+<canvas id="view" aria-label="A cow being milked in a farmyard"></canvas>
+
+<div id="hud" aria-live="off">
+  <div class="top">
+    <section class="sign lane">
+      <p><b id="day">Monday</b><span id="clock">Truck on its way</span></p>
+      <div class="track">
+        <i id="truck"><svg viewBox="0 0 44 24" width="44" height="24"><rect x="1" y="4" width="27" height="13" rx="6.5" fill="#fff" stroke="#1f3fb4" stroke-width="2"/><path d="M30 8h6l5 5v5H30z" fill="#1f3fb4"/><circle cx="9" cy="19" r="4" fill="#16235c"/><circle cx="21" cy="19" r="4" fill="#16235c"/><circle cx="35" cy="19" r="4" fill="#16235c"/></svg></i>
+      </div>
+    </section>
+    <section class="sign cow">
+      <p><b id="cow">Daisy</b><span id="feels">is content</span></p>
+      <div class="bar"><label>Mood</label><div><i id="mood"></i></div></div>
+      <div class="bar"><label>Udder</label><div><i id="udder"></i></div></div>
+    </section>
+    <section class="sign churn">
+      <p><b id="litres">0.0</b><span id="quota">of 7 litres</span></p>
+      <div class="tank"><i id="tank"></i><em id="mark"></em></div>
+    </section>
+    <div class="tools">
+      <button id="mute" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 9q2 3 0 6M18.6 6.5q4 5.5 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+
+  <p id="coach" class="sign" role="status"></p>
+  <div id="notes"></div>
+
+  <button class="pad left" data-hand="0" aria-label="Squeeze with your left hand"><i></i><svg viewBox="0 0 48 48"><path d="M29 11L16 24l13 13" /></svg></button>
+  <div class="middle">
+    <p id="streak"><b>0</b><span>in a row</span></p>
+    <button id="away">She’s nearly dry. Send her off</button>
+    <button id="pail"><span>Pull the pail</span><kbd>↓</kbd></button>
+  </div>
+  <button class="pad right" data-hand="1" aria-label="Squeeze with your right hand"><i></i><svg viewBox="0 0 48 48"><path d="M19 11l13 13-13 13" /></svg></button>
+</div>
+
+<main id="title" class="screen">
+  <h1>Milk the Cow</h1>
+  <div class="begin">
+    <button id="start" class="big" disabled>Getting the cows in…</button>
+    <button id="fresh" class="quiet" hidden>Start a new week</button>
+    <ul class="keys">
+      <li><kbd>←</kbd><kbd>→</kbd> Squeeze with each hand</li>
+      <li><kbd>↓</kbd> Pull the pail away</li>
+      <li><kbd>↑</kbd> Shoo flies, feed the cat</li>
+    </ul>
+  </div>
+</main>
+
+<main id="card" class="screen"><section class="sign plate">
+  <h2 id="cardDay"></h2>
+  <p id="cardNote"></p>
+  <ul id="cardCows"></ul>
+  <p id="cardGoal"></p>
+  <button id="go" class="big">Start milking</button>
+</section></main>
+
+<main id="tally" class="screen"><div class="pair">
+  <section class="sign plate">
+    <div id="cap"></div>
+    <h2 id="tallyHead"></h2>
+    <p id="tallyLine"></p>
+    <table id="pay"></table>
+    <button id="again" class="quiet"></button>
+  </section>
+  <section class="sign plate shop">
+    <h2>Farm shop</h2>
+    <p>You have <b id="purse"></b></p>
+    <ul id="shelf"></ul>
+    <button id="next" class="big"></button>
+  </section>
+</div></main>
+
+<main id="fair" class="screen"><section class="sign plate">
+  <div id="rosette"></div>
+  <h2 id="fairHead"></h2>
+  <p id="fairLine"></p>
+  <div id="week"></div>
+  <button id="onward" class="big"></button>
+</section></main>
+
+<main id="paused" class="screen"><section class="sign plate">
+  <h2>Paused</h2>
+  <p>The truck is waiting too.</p>
+  <button id="resume" class="big">Back to milking</button>
+  <button id="quit" class="quiet">Start this day over</button>
+</section></main>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
