@@ -36,31 +36,55 @@ jobs:
           (cd out && zip -qry milk-the-cow-unsigned.ipa Payload && rm -r Payload)
       - uses: actions/upload-artifact@v6
         with: { name: ipa, path: out/milk-the-cow-unsigned.ipa, if-no-files-found: error }
-      - name: Run it in a simulated iPhone
-        timeout-minutes: 25
+
+  # Photographs the game in a simulated iPhone. A job of its own, so that a slow Mac never holds up the app, and
+  # on both kinds of Mac, because the Intel ones can take minutes to draw a frame and the Apple ones can be busy.
+  look:
+    strategy:
+      fail-fast: false
+      matrix: { mac: [macos-26, macos-26-intel] }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: npm ci && npm run sync
+      - name: Build it and start a simulated iPhone
         run: |
           phone=$(xcrun simctl list devices available -j | node -e '
             const all = Object.entries(JSON.parse(require("fs").readFileSync(0)).devices).filter(([k]) => k.includes("iOS")).flatMap(([, v]) => v);
             console.log(all.findLast((d) => d.name.startsWith("iPhone")).udid)')
-          xcrun simctl boot "$phone"
+          echo "phone=$phone" >> "$GITHUB_ENV"
           xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination "id=$phone" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone"
           xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/App.app
-          # The app's own messages, errors included, go to iphone-app.txt.
+      - name: Open the game and wait for the farm
+        run: |
           xcrun simctl launch --stdout="$PWD/iphone-app.txt" --stderr="$PWD/iphone-app-errors.txt" "$phone" com.pizzatechies.milkthecow
-          # These Macs can take minutes to draw the first frame, so keep looking for a while.
-          for shot in 0 1 2 3 4 5 6 7; do
-            sleep 12
-            xcrun simctl io "$phone" screenshot "iphone-$shot.png"
+          began=$SECONDS; farm=
+          # A plain colour is a tiny picture, the splash a middling one, and the farm a couple of megabytes.
+          while [ $((SECONDS - began)) -lt 600 ]; do
+            shot="iphone-$(printf %03d $((SECONDS - began)))s.png"
+            xcrun simctl io "$phone" screenshot "$shot" 2> /dev/null || { sleep 5; continue; }
+            size=$(stat -f %z "$shot")
+            echo "$shot $size bytes, load $(sysctl -n vm.loadavg)" | tee -a iphone-times.txt
+            [ "$size" -gt 1500000 ] && farm=yes && break
+            sleep 5
           done
+          ps aux -r | head -15 | cut -c1-160 | tee iphone-busy.txt
           xcrun simctl spawn "$phone" launchctl list | grep com.pizzatechies.milkthecow
-      - name: Keep any crash reports
+          [ -n "$farm" ]
+      - name: Keep what the phone had to say
         if: always()
         run: |
+          xcrun simctl spawn "$phone" log show --last 12m --style compact \
+            --predicate 'process == "App" OR process CONTAINS "WebKit" OR process CONTAINS "WebContent"' | tail -n 3000 > iphone-log.txt || true
           mkdir -p iphone-crashes
           find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer package.json -exec cp {} iphone-crashes/ \; || true
-          ls -la iphone-crashes
+          ls iphone-crashes
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: iphone-screenshot, path: 'iphone-*' }
+        with: { name: 'iphone-screenshot-${{ matrix.mac }}', path: 'iphone-*' }
