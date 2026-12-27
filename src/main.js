@@ -704,7 +704,8 @@ function stride(cow, x, dt) {
 function update(dt) {
   clockTime += dt;
   const m = morning, playing = screen === 'play' && m;
-  const busy = m && (playing || screen === 'paused') && m.phase === 'milking';
+  // The radio changes to her rhythm as she walks up, in time to be some use.
+  const busy = m && (playing || screen === 'paused') && (m.phase === 'arriving' || m.phase === 'milking');
   sound.radio.beat = busy ? m.beat : 0.6;
   sound.radio.cow = busy ? m.cow.id : null;
   sound.radio.clear = save.owned.includes('radio');

@@ -22,7 +22,7 @@ export const STATIONS = [
     },
   },
   {
-    id: 'human', level: 0.8, at: '89.2', name: 'Human FM', does: 'People singing about cows, all of it made by AI', host: 118,
+    id: 'human', level: 0.75, at: '89.2', name: 'Human FM', does: 'People singing about cows, all of it made by AI', host: 118,
     songs: ['Calm as a Pond', 'Little Cow, Big Cream', 'Watch Her Feet', 'Doris Will Not Be Hurried', 'Morag, Lift Up Your Hair', 'Four Time Champion'],
     // The only station with records (audio/songs, made by tools/songs). Each cow has her own, near the pace she likes.
     records: [{ cow: 'daisy', bpm: 110 }, { cow: 'buttercup', bpm: 140 }, { cow: 'pepper', bpm: 118 }, { cow: 'doris', bpm: 86 }, { cow: 'morag', bpm: 101 }, { cow: 'duchess', bpm: 125 }],
