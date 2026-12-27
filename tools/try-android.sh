@@ -31,7 +31,7 @@ adb install "$apk"
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n "$id/.MainActivity"
-sleep 2; snap 0-splash; sleep 40; snap 1-title
+for n in 1 2 3 4 5 6; do sleep 1.5; snap "0-splash-$n"; done; sleep 35; snap 1-title
 read -r w h < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\2 \1/') # sideways
 adb shell input tap $((w * 21 / 100)) $((h * 90 / 100)); sleep 6; snap 2-day
 adb shell input tap $((w * 34 / 100)) $((h * 63 / 100)); sleep 30

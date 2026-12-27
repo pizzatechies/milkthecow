@@ -511,7 +511,20 @@ addEventListener('pointermove', (e) => {
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 $('pail').addEventListener('pointerdown', (e) => { e.preventDefault(); pullPail(); });
-const on = (id, f) => $(id).addEventListener('click', () => { sound.start(); sound.click(); f(); });
+const on = (id, f) => {
+  const button = $(id), act = () => { sound.start(); sound.click(); f(); };
+  button.addEventListener('click', act);
+  // Android takes a slow press for a long one and never sends the click, so act when the finger lifts.
+  let long = false;
+  button.addEventListener('pointerdown', () => { long = false; });
+  button.addEventListener('contextmenu', () => { long = true; });
+  button.addEventListener('pointerup', (e) => {
+    const r = button.getBoundingClientRect();
+    const over = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+    if (long && over && e.pointerType === 'touch') act();
+    long = false;
+  });
+};
 on('start', () => toCard());
 on('fresh', () => { const muted = save.muted, seen = save.seen; save = { ...blank(), muted, seen }; keep(); toCard(); });
 on('go', startDay);
