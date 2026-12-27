@@ -1,6 +1,7 @@
 // Talks to the game inside a debug build on a connected Android phone: taps through to the first
 // cow with real touches and reports what the game did, including errors a release build hides.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
 const nap = (s) => new Promise((r) => setTimeout(r, s * 1000));
@@ -67,6 +68,8 @@ async function press(find, screen) {
 say('page', await ask('({ size: [innerWidth, innerHeight, devicePixelRatio], shadows: __game.shadows, screen: __game.screen })'));
 say('strip beside the camera', strip);
 say('frames a second', await ask('new Promise((r) => { let k = 0; const t = performance.now(), f = () => { k++; const d = performance.now() - t; d > 5000 ? r(+(k / d * 1000).toFixed(2)) : requestAnimationFrame(f); }; f(); })'));
+const heard = await ask(readFileSync(new URL('hear.js', import.meta.url), 'utf8'), 150);
+say('heard', heard);
 const opened = await press('#start', 'card');
 const started = await press('#go', 'play');
 let milked = false;
@@ -79,4 +82,4 @@ say('milk after one long squeeze', `${litres} ${JSON.stringify(await seen())}`);
 milked = litres > 0;
 const real = errors.filter((e) => !String(e).startsWith('Error injecting safe area CSS')); // the wrapper, before the page exists
 say('errors', real.length ? real : 'none');
-process.exit(opened && started && milked && !real.length ? 0 : 1);
+process.exit(opened && started && milked && heard.ok && !real.length ? 0 : 1);

@@ -803,6 +803,6 @@ window.__game = {
   update, draw, press, release, pullPail, help,
   get morning() { return morning; }, get screen() { return screen; }, get save() { return save; }, set save(v) { save = v; },
   get info() { return renderer.info.render; },
-  shadows, setLevel, tune, chip, cowFor, scene, camera, look, pause,
+  shadows, setLevel, tune, sound, chip, cowFor, scene, camera, look, pause,
   get level() { return LEVELS[level].name; }, get radio() { return sound.radio.now; },
 };

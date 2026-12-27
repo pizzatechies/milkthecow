@@ -21,6 +21,13 @@ const SQUIRTS = 10, APART = 0.6;
 
 const wrap = (f) => function (...a) { if (this.ctx && !this.muted) f.apply(this, a); };
 
+// Fetches a sound file. In the iPhone app they come straight from the phone with no status at all, 0 rather than 200.
+async function load(file) {
+  const got = await fetch(new URL(`../audio/${file}`, import.meta.url)), bytes = await got.arrayBuffer();
+  if (!(got.ok || got.status === 0) || !bytes.byteLength) throw new Error(`${file} did not load: ${got.status}, ${bytes.byteLength} bytes`);
+  return bytes;
+}
+
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -29,11 +36,9 @@ export class Sound {
     this.radio = new Radio(this);
     this.jets = [];
     this.files = [...Object.keys(CALLS), 'squirts'].map(async (name) => {
-      const got = await fetch(new URL(`../audio/${name}.wav`, import.meta.url));
-      if (!got.ok) throw new Error(`${name}: ${got.status}`);
-      return [name, await got.arrayBuffer()];
+      return [name, await load(`${name}.wav`)];
     });
-    this.files.forEach((f) => f.catch(() => { /* she stays quiet; the game goes on */ }));
+    this.files.forEach((f) => f.catch((e) => console.warn(e.message)));      // she stays quiet; the game goes on
   }
 
   // Browsers only allow this from a click or key press.
@@ -51,7 +56,7 @@ export class Sound {
     const d = this.hiss.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
-    this.files.forEach((f) => f.then(async ([name, bytes]) => { this.clips[name] = await c.decodeAudioData(bytes); }).catch(() => {}));
+    this.files.forEach((f) => f.then(async ([name, bytes]) => { this.clips[name] = await c.decodeAudioData(bytes); }).catch((e) => console.warn(`${e}`)));
 
     // Her voice comes back off the barn a moment later.
     this.yard = c.createConvolver();
@@ -88,11 +93,8 @@ export class Sound {
   // A record for the radio, unpacked only when it is wanted: each is a dozen megabytes once open.
   async record(name) {
     this.records ??= {};
-    this.records[name] ??= fetch(new URL(`../audio/songs/${name}.mp3`, import.meta.url)).then((got) => {
-      if (!got.ok) throw new Error(`${name}: ${got.status}`);
-      return got.arrayBuffer();
-    });
-    try { return await this.ctx.decodeAudioData((await this.records[name]).slice(0)); } catch (e) { delete this.records[name]; throw e; }
+    this.records[name] ??= load(`songs/${name}.mp3`);
+    try { return await this.ctx.decodeAudioData((await this.records[name]).slice(0)); } catch (e) { delete this.records[name]; console.warn(`${name}: ${e}`); throw e; }
   }
 
   setMuted(on) {

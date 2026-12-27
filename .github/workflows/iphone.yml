@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with: { node-version: 24 }
-      - run: npm ci && npm run sync
+      - run: npm ci && npm run sync && node tools/add-hear.js ios/App/App/public
       - name: Build it and start a simulated iPhone
         run: |
           phone=$(xcrun simctl list devices available -j | node -e '
@@ -60,6 +60,7 @@ jobs:
           xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/App.app
       - name: Open the game and wait for the farm
         run: |
+          export SIMCTL_CHILD_NSUnbufferedIO=YES
           xcrun simctl launch --stdout="$PWD/iphone-app.txt" --stderr="$PWD/iphone-app-errors.txt" "$phone" com.pizzatechies.milkthecow
           began=$SECONDS; farm=
           # A plain colour is a tiny picture, the splash a middling one, and the farm a couple of megabytes.
@@ -74,6 +75,11 @@ jobs:
           ps aux -r | head -15 | cut -c1-160 | tee iphone-busy.txt
           xcrun simctl spawn "$phone" launchctl list | grep com.pizzatechies.milkthecow
           [ -n "$farm" ]
+      - name: Listen to the radio, the moos and the milk
+        run: |
+          for i in $(seq 1 60); do grep -q HEARD iphone-app.txt && break; sleep 5; done
+          xcrun simctl io "$phone" screenshot iphone-heard.png
+          grep -o 'HEARD {.*}' iphone-app.txt | grep '"ok": *true'
       - name: Keep what the phone had to say
         if: always()
         run: |
