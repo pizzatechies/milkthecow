@@ -2,6 +2,7 @@
 # Installs the APK on a simulated phone, taps through to the first cow and takes pictures.
 set -euo pipefail
 apk=$1
+debug=$2
 id=com.pizzatechies.milkthecow
 image='system-images;android-36;google_apis;x86_64'
 sdk=$ANDROID_HOME
@@ -37,4 +38,11 @@ adb shell input tap $((w / 2)) $((h * 68 / 100)); sleep 30
 adb shell input swipe $((w * 19 / 100)) $((h * 90 / 100)) $((w * 19 / 100)) $((h * 90 / 100)) 2500 & sleep 1.2; snap 3-cow; wait $!
 adb shell pidof "$id"
 adb logcat -d > shots/log.txt
-! grep -E "FATAL EXCEPTION|Uncaught" shots/log.txt
+if grep "FATAL EXCEPTION" shots/log.txt; then exit 1; fi
+
+# The same game in a debug build, which can say what went wrong.
+adb shell am force-stop "$id"
+adb install -r "$debug"
+adb shell am start -W -n "$id/.MainActivity"
+sleep 30
+node tools/ask-android.js

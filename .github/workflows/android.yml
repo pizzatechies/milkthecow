@@ -5,7 +5,7 @@ name: Android app
 on:
   workflow_dispatch:
   push:
-    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'android/**', 'tools/try-android.sh', '.github/workflows/android.yml']
+    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'android/**', 'tools/*-android.*', '.github/workflows/android.yml']
 
 permissions:
   contents: read
@@ -30,7 +30,9 @@ jobs:
         with: { name: apk, path: out/milk-the-cow.apk, if-no-files-found: error }
       - name: Run it in a simulated Android phone
         timeout-minutes: 15
-        run: bash tools/try-android.sh out/milk-the-cow.apk
+        run: |
+          (cd android && ./gradlew -q assembleDebug)
+          bash tools/try-android.sh out/milk-the-cow.apk android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: android-screenshots, path: shots }
