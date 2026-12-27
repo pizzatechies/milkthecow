@@ -1,0 +1,32 @@
+{
+  "daisy": {
+    "title": "Calm as a Pond", "bpm": 110, "key": "G major", "seconds": 68, "take": 1,
+    "style": "Warm 1970s country folk ballad, male baritone lead vocal, clear and intimate, gentle twang, fingerpicked acoustic guitar, pedal steel, upright bass, brushed snare, close harmonies in the chorus, tender and slightly funny, analog tape warmth",
+    "lyrics": "[Verse]\nI was late, I was loud, I had mud in my ear\nBut Daisy just blinked like I'd always been here\nThe bills blew away and the tractor fell through\nShe looked at the sky and she thought about chew\n\n[Chorus]\nOh Daisy, you're calm as a pond\nNothing goes in there and nothing goes wrong\nThere's smoke in the kitchen and sheep on the lawn\nBut Daisy, you're calm as a pond\n\n[Outro]\nDaisy, you're calm as a pond"
+  },
+  "buttercup": {
+    "title": "Little Cow, Big Cream", "bpm": 140, "key": "A major", "seconds": 62, "take": 1,
+    "style": "Fast rockabilly bluegrass stomp, energetic female lead vocal, sassy and clear, slap double bass, twangy electric guitar, banjo, fiddle, handclaps, gang shouts in the chorus, joyful, live barn dance energy",
+    "lyrics": "[Verse]\nShe's four foot nothing in a caramel coat\nShe ate my breakfast and she ate my note\nLeft hand, right hand, don't be slow\nButtercup's ready and the bucket says go\n\n[Chorus]\nLittle cow, big cream!\nFastest thing on the butter team\nLittle cow, big cream!\nI see her every time I dream\n\n[Verse]\nLeft hand, right hand, keep that beat\nHalf the size and twice as sweet\n\n[Chorus]\nLittle cow, big cream!\nLittle cow, big cream!"
+  },
+  "pepper": {
+    "title": "Watch Her Feet", "bpm": 118, "key": "E minor", "seconds": 68, "take": 1,
+    "style": "1970s disco funk, powerful female diva lead vocal, soulful and clear, four on the floor drums, slapped bass, wah guitar, sweeping string section, brass stabs, backing singers answering in the chorus, glamorous, danceable",
+    "lyrics": "[Verse]\nI met her on the barn floor, stripe around the middle\nI came to do the milking and she kicked away my fiddle\nThe doctor said, now darling, tell me how did this begin\nI said she lifted up one leg and I leaned right in\n\n[Chorus]\nWatch her feet! Watch her feet!\nShe's got a heart of gold and a kick that's hard to beat\nWatch her feet! Watch her feet!\nI'm in love and I'm in plaster and the feeling is so sweet\n\n[Outro]\nWatch her feet! Watch her feet!"
+  },
+  "doris": {
+    "title": "Doris Will Not Be Hurried", "bpm": 86, "key": "B flat major", "seconds": 72, "take": 1,
+    "style": "Slow southern soul ballad, deep older male lead vocal, rich and clear, gospel choir answering, Hammond organ, warm electric piano, horns, slow deep drums, dignified and moving, vintage 1960s soul recording",
+    "lyrics": "[Verse]\nNineteen summers, and she's seen it all\nShe was here before the gate, she was here before the wall\nI said, Doris, honey, it's a quarter to ten\nShe thought about it, and she sat down again\n\n[Chorus]\nDoris will not be hurried\nDoris has never been worried\nThe sun can go down and the moon can be late\nThe end of the world's gonna stand there and wait\n\n[Outro]\nDoris will not be hurried"
+  },
+  "morag": {
+    "title": "Morag, Lift Up Your Hair", "bpm": 101, "key": "D major", "seconds": 68, "take": 1,
+    "style": "Rowdy Celtic folk rock singalong, rough male lead vocal, clear words, male pub choir shouting the chorus, bagpipes, fiddle, bodhran, stomping drums, acoustic guitar, tin whistle, big hearted and funny",
+    "lyrics": "[Verse]\nI combed out my beard and I put on my kilt\nI sang her a song by the wall that we built\nShe turned to the mountain, she turned to the sea\nShe fell for the gatepost, she thought it was me\n\n[Chorus]\nMorag, Morag, lift up your hair!\nI've been here since Tuesday, you don't know I'm there\nMorag, Morag, lift up your hair!\nThere's two lovely eyes and a sandwich in there\n\n[Outro]\nMorag, Morag, lift up your hair!"
+  },
+  "duchess": {
+    "title": "Four Time Champion", "bpm": 125, "key": "C minor", "seconds": 68, "take": 1,
+    "style": "1980s stadium synth pop anthem, dramatic male and female duet lead vocals, clear and theatrical, huge gated drums, bright synthesizer brass, arpeggiated bass, choir pads, electric guitar solo touches, triumphant and over the top",
+    "lyrics": "[Verse]\nThey rolled out the carpet, she ate the carpet too\nShe doesn't sign autographs, she doesn't say moo\nRosettes on her shoulder, a sash made of silk\nThe King wrote a letter and he asked for the milk\n\n[Chorus]\nFour time champion, nobody's cow\nBow to the Duchess, everybody bow\nFour time champion, look at her now\nI'm only the one with the bucket, but wow\n\n[Outro]\nBow to the Duchess, everybody bow"
+  }
+}

@@ -81,6 +81,16 @@ export class Sound {
     this.nextBird = c.currentTime + 1;
   }
 
+  // A record for the radio, unpacked only when it is wanted: each is a dozen megabytes once open.
+  async record(name) {
+    this.records ??= {};
+    this.records[name] ??= fetch(new URL(`../audio/songs/${name}.mp3`, import.meta.url)).then((got) => {
+      if (!got.ok) throw new Error(`${name}: ${got.status}`);
+      return got.arrayBuffer();
+    });
+    try { return await this.ctx.decodeAudioData((await this.records[name]).slice(0)); } catch (e) { delete this.records[name]; throw e; }
+  }
+
   setMuted(on) {
     this.muted = on;
     if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : 0.8, this.ctx.currentTime, 0.03);

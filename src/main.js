@@ -20,9 +20,13 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // --- What is remembered between visits ---
 
 const KEY = 'milkthecow.v1';
-const blank = () => ({ day: 0, coins: 0, owned: [], caps: [], litres: 0, seen: {}, muted: false, station: 0, look: null });
+const blank = () => ({ day: 0, coins: 0, owned: [], caps: [], litres: 0, seen: {}, muted: false, station: 0, dial: 9, look: null });
 let save = blank();
-try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* private window: play without saving */ }
+try {
+  const old = JSON.parse(localStorage.getItem(KEY));
+  if (old && !old.dial && old.station > 0) old.station++;      // Human FM squeezed in after the first station
+  save = { ...save, ...old };
+} catch { /* private window: play without saving */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* as above */ } };
 
 // --- Stage ---
@@ -700,7 +704,9 @@ function stride(cow, x, dt) {
 function update(dt) {
   clockTime += dt;
   const m = morning, playing = screen === 'play' && m;
-  sound.radio.beat = m && (playing || screen === 'paused') && m.phase === 'milking' ? m.beat : 0.6;
+  const busy = m && (playing || screen === 'paused') && m.phase === 'milking';
+  sound.radio.beat = busy ? m.beat : 0.6;
+  sound.radio.cow = busy ? m.cow.id : null;
   sound.radio.clear = save.owned.includes('radio');
   sound.tick();
   if (sign > 0 && (sign -= dt) <= 0) sign = 0;
@@ -728,7 +734,7 @@ function update(dt) {
   milk.update(dt * hush, pail);
   cat.update(dt, playing && !!m.cat);
   flies.update(dt);
-  yard.update(clockTime, sound.radio.beat, save.station);
+  yard.update(clockTime, sound.radio.pulse, save.station);
   if ((nextCall -= dt) < 0) {
     nextCall = 13 + Math.random() * 18;
     const away = [...herd.values()].filter((cow) => cow !== star && cow.root.visible);

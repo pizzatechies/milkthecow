@@ -1,5 +1,6 @@
 // Things within arm's reach: the pail, your hands, the churns, and what you buy at the shop.
 import * as THREE from 'three';
+import { STATIONS } from './radio.js';
 import { matte, mesh, clay, canvasTexture, damp, lerp, clamp, ease, scatter, V, NOISE, surface, speckle, shade, blend } from './kit.js';
 
 export const PAIL_HOME = V(-0.345, 0, 0.215);
@@ -359,7 +360,7 @@ export class Yard {
     this.cone.position.z = 0.066 + thump * 0.006;
     this.aerial.rotation.z = -0.35 + Math.sin(t * 9) * thump * 0.03;
     this.glass.emissiveIntensity = damp(this.glass.emissiveIntensity, on ? 1.1 : 0, 6, 1 / 60);
-    this.needle.position.x = damp(this.needle.position.x, 0.04 + (on ? (station + 0.5) / 8 : 0) * 0.09, 7, 1 / 60);
+    this.needle.position.x = damp(this.needle.position.x, 0.04 + (on ? (station + 0.5) / STATIONS.length : 0) * 0.09, 7, 1 / 60);
     this.knobs[0].rotation.y = this.needle.position.x * 60;
   }
 }

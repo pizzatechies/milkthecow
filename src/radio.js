@@ -2,6 +2,7 @@
 //
 // A station's play(k, n, t, s, song) is called once per step: n counts steps, t is when to sound,
 // s is how long a step lasts. k holds the instruments. level evens out the loudness between stations.
+// One station plays records instead.
 
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);       // from a MIDI note number
 const pick = (list, n) => list[((n % list.length) + list.length) % list.length];
@@ -19,6 +20,12 @@ export const STATIONS = [
       chord.forEach((note, i) => k.moo(t + i * 0.03 + luck(n + i) * 0.03, hz(note + key), s * 1.95, [0.34, 0.26, 0.2, 0.24][i], [0, -0.45, 0.45, 0.1][i]));
       k.tone(t, hz(chord[0] + key), s * 2.1, { type: 'triangle', gain: 0.07, attack: 0.2 });
     },
+  },
+  {
+    id: 'human', level: 0.8, at: '89.2', name: 'Human FM', does: 'People singing about cows, all of it made by AI', host: 118,
+    songs: ['Calm as a Pond', 'Little Cow, Big Cream', 'Watch Her Feet', 'Doris Will Not Be Hurried', 'Morag, Lift Up Your Hair', 'Four Time Champion'],
+    // The only station with records (audio/songs, made by tools/songs). Each cow has her own, near the pace she likes.
+    records: [{ cow: 'daisy', bpm: 110 }, { cow: 'buttercup', bpm: 140 }, { cow: 'pepper', bpm: 118 }, { cow: 'doris', bpm: 86 }, { cow: 'morag', bpm: 101 }, { cow: 'duchess', bpm: 125 }],
   },
   {
     id: 'fridge', level: 1.7, at: '90.9', name: 'Fridge FM', does: 'All hum, no talk',
@@ -132,6 +139,8 @@ export class Radio {
     this.beat = 0.6;
     this.clear = false;     // a long aerial takes the static away
     this.song = 0;
+    this.cow = null;        // who is being milked
+    this.left = {};         // how far each record had got when it was taken off
   }
 
   // Which station, or null for off. Returns straight away; the sound follows when it can.
@@ -139,6 +148,7 @@ export class Radio {
     if (index === this.station) return;
     this.station = index;
     this.song = 0;
+    this.asked = undefined;
     if (this.sound.ctx) this.plug(true);
   }
 
@@ -147,9 +157,16 @@ export class Radio {
     return st ? { ...st, song: st.songs[this.song] } : null;
   }
 
+  // Seconds between beats of whatever is playing.
+  get pulse() {
+    const record = this.deck && STATIONS[this.station]?.records?.[this.song];
+    return record ? 60 / (record.bpm * this.deck.rate) : this.beat;
+  }
+
   // Build the set: a small speaker in a wooden box, and whatever the weather is doing to the signal.
   plug(turned = false) {
     const c = this.sound.ctx, t = c.currentTime;
+    this.lift();
     if (this.bus) {
       const old = this.bus;
       old.gain.cancelScheduledValues(t);
@@ -197,6 +214,7 @@ export class Radio {
     const c = this.sound.ctx;
     if (!this.bus) { if (this.station !== null && this.sound.ctx) this.plug(); return; }
     const st = STATIONS[this.station], s = this.beat / st.steps;
+    if (st.records) { this.spin(st); return; }
     if (this.next < c.currentTime - 0.4) this.next = c.currentTime + 0.05;
     const k = this.kit(this.bus);
     while (this.next < c.currentTime + 0.3) {
@@ -213,6 +231,61 @@ export class Radio {
       this.step++;
       this.next += s;
     }
+  }
+
+  // Looks after the record player. When a cow walks up her own song goes on, nudged to her exact pace.
+  spin(st) {
+    const now = this.sound.ctx.currentTime, all = st.records;
+    if (this.cow !== this.asked) {
+      this.asked = this.cow;
+      const hers = all.findIndex((r) => r.cow === this.cow);
+      if (hers >= 0 && !(this.deck && this.song === hers)) { this.put(st, hers); return; }
+    }
+    const d = this.deck;
+    if (!d) { this.put(st, this.song); return; }
+    if (d.source && now >= d.at) {
+      d.place += (now - d.at) * d.rate;
+      d.at = now;
+      const record = all[this.song], rate = record.cow === this.cow ? 60 / this.beat / record.bpm : 1;
+      if (rate !== d.rate) { d.source.playbackRate.setTargetAtTime(rate, now, 0.2); d.rate = rate; }
+    }
+    if (d.source ? d.place >= d.length : now > d.giveUp) this.put(st, (this.song + 1) % all.length);
+  }
+
+  // Puts a record on. The presenter talks while it is found.
+  put(st, song) {
+    const c = this.sound.ctx, bus = this.bus, t = c.currentTime;
+    this.lift();
+    this.song = song;
+    this.turned?.();
+    this.kit(bus).babble(t + 0.15, 1.3, st.host);
+    const deck = this.deck = { song, rate: 1, giveUp: t + 12 };
+    this.sound.record(st.records[song].cow).then((buffer) => {
+      if (this.deck !== deck) return;
+      const s = c.createBufferSource(), g = c.createGain(), from = this.left[song] ?? 0;
+      s.buffer = buffer;
+      deck.at = Math.max(c.currentTime + 0.05, t + 1.2);
+      deck.place = from < buffer.duration - 15 ? from : 0;      // no use hearing only the last few seconds
+      deck.length = buffer.duration;
+      g.gain.setValueAtTime(0.0001, deck.at);
+      g.gain.linearRampToValueAtTime(1, deck.at + 0.4);
+      s.connect(g).connect(bus);
+      s.start(deck.at, deck.place);
+      deck.source = s;
+      deck.gain = g;
+    }).catch(() => { deck.giveUp = c.currentTime + 2; });
+  }
+
+  // Takes the record off, and remembers the place.
+  lift() {
+    const d = this.deck;
+    this.deck = null;
+    if (!d?.source) return;
+    const t = this.sound.ctx.currentTime;
+    this.left[d.song] = d.place < d.length ? Math.max(0, d.place - 1) : 0;
+    d.gain.gain.cancelScheduledValues(t);
+    d.gain.gain.setTargetAtTime(0, t, 0.08);
+    d.source.stop(t + 0.5);
   }
 
   // The instruments. Times are absolute unless `from` is given.
