@@ -135,9 +135,9 @@ const lean = { x: 0, y: 0, tx: 0, ty: 0 };
 
 function moveCamera(dt) {
   const goal = VIEWS[view](camera.aspect);
-  const rate = eye.set ? 2.6 : 1e6;
-  for (const k of ['from', 'at']) for (const c of ['x', 'y', 'z']) eye[k][c] = damp(eye[k][c], goal[k][c], rate, dt);
-  eye.fov = damp(eye.fov, goal.fov, rate, dt);
+  const glide = (now, to) => (eye.set ? damp(now, to, 2.6, dt) : to);     // straight there the first time
+  for (const k of ['from', 'at']) for (const c of ['x', 'y', 'z']) eye[k][c] = glide(eye[k][c], goal[k][c]);
+  eye.fov = glide(eye.fov, goal.fov);
   eye.set = true;
   lean.x = damp(lean.x, lean.tx, 3, dt);
   lean.y = damp(lean.y, lean.ty, 3, dt);

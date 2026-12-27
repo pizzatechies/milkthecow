@@ -37,7 +37,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with: { name: ipa, path: out/milk-the-cow-unsigned.ipa, if-no-files-found: error }
       - name: Run it in a simulated iPhone
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: |
           phone=$(xcrun simctl list devices available -j | node -e '
             const all = Object.entries(JSON.parse(require("fs").readFileSync(0)).devices).filter(([k]) => k.includes("iOS")).flatMap(([, v]) => v);
@@ -47,12 +47,20 @@ jobs:
             -destination "id=$phone" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
           xcrun simctl bootstatus "$phone"
           xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch "$phone" com.pizzatechies.milkthecow
-          sleep 4
-          xcrun simctl io "$phone" screenshot iphone-splash.png
-          sleep 45
-          xcrun simctl io "$phone" screenshot iphone.png
+          # The app's own messages, errors included, go to iphone-app.txt.
+          xcrun simctl launch --stdout="$PWD/iphone-app.txt" --stderr="$PWD/iphone-app-errors.txt" "$phone" com.pizzatechies.milkthecow
+          # These Macs can take minutes to draw the first frame, so keep looking for a while.
+          for shot in 0 1 2 3 4 5 6 7; do
+            sleep 12
+            xcrun simctl io "$phone" screenshot "iphone-$shot.png"
+          done
           xcrun simctl spawn "$phone" launchctl list | grep com.pizzatechies.milkthecow
+      - name: Keep any crash reports
+        if: always()
+        run: |
+          mkdir -p iphone-crashes
+          find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer package.json -exec cp {} iphone-crashes/ \; || true
+          ls -la iphone-crashes
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: iphone-screenshot, path: 'iphone*.png' }
+        with: { name: iphone-screenshot, path: 'iphone-*' }
