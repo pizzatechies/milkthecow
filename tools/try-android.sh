@@ -11,7 +11,14 @@ export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator:$PA
 # Both tools must agree on where simulated phones live; left alone, they can differ.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME" shots
-trap 'tail -20 emulator.log; cp emulator.log shots/' EXIT
+phone=
+finish() {
+  kill -0 "$phone" 2> /dev/null || echo 'The simulated phone itself has stopped.'
+  tail -20 emulator.log
+  cp emulator.log shots/
+  tail -40 shots/as-it-went.txt 2> /dev/null || true
+}
+trap finish EXIT
 
 sudo chmod a+rw /dev/kvm
 yes | sdkmanager --licenses > /dev/null || true
@@ -30,6 +37,7 @@ adb install "$apk"
 # Android's one-time "Viewing full screen" notice would swallow the taps below.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
+adb logcat > shots/as-it-went.txt 2>&1 &      # kept outside the phone, in case it stops
 adb shell am start -W -n "$id/.MainActivity"
 for n in 1 2 3 4 5 6; do sleep 1.5; snap "0-splash-$n"; done; sleep 35; snap 1-title
 read -r w h < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\2 \1/') # sideways
