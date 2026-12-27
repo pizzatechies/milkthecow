@@ -26,7 +26,7 @@ Each cow refills at her own pace, and a contented cow gives more. A week is seve
 
 - `src/herd.js` holds the cows, days and shop. Change numbers here to retune the game.
 - `src/sim.js` is the rules, with no graphics, so it can be tested on its own.
-- `src/cow.js` brings the cows to life: a rigged model (`art/cow.bin`), one painted hide per cow (`art/hide-*.webp`), hair, eyes, mouth and udder.
+- `src/cow.js` brings the cows to life: a rigged model (`art/cow.json`), one painted hide per cow (`art/hide-*.webp`), hair, eyes, mouth and udder.
   `src/sdf.js` sculpts the smaller animals from blended blobs. `critters.js`, `props.js`, `world.js` and `milk.js` build the rest.
 - `src/look.js` is the camera's side of the picture: depth of field, glow, film colour, and the three graphics levels
   (Fast, Balanced, Full). The game picks one to suit the device; players can change it on the pause screen.
@@ -73,7 +73,7 @@ npm ci && npm run apk
 
 ## The cow
 
-`art/cow.bin` and the hides are made by three scripts in `tools/cow`, run in this order. They need Python with numpy and Pillow,
+`art/cow.json` and the hides are made by three scripts in `tools/cow`, run in this order. They need Python with numpy and Pillow,
 Node, the original model as a `.glb`, and the `meshoptimizer` package.
 
 ```bash
@@ -81,7 +81,7 @@ python3 tools/cow/rig.py cow.glb work                      # bones, jaw, udder, 
 ```
 
 ```bash
-node tools/cow/thin.mjs work node_modules/meshoptimizer art/cow.bin   # fewer triangles, packed small
+node tools/cow/thin.mjs work node_modules/meshoptimizer art/cow.json   # fewer triangles, packed small
 ```
 
 ```bash

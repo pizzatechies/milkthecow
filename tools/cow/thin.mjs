@@ -1,4 +1,4 @@
-// Thins the rigged cow and packs her into art/cow.bin: a line of JSON, then the numbers.
+// Thins the rigged cow and packs her into art/cow.json. The numbers are base64, because every host serves JSON.
 //   node thin.mjs <work folder> <folder of the meshoptimizer package> <out file>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -59,7 +59,6 @@ for (const [name, a] of Object.entries(arrays)) {
   chunks.push(padded); at += padded.length;
 }
 const { count, ...rig } = info;
-let head = JSON.stringify({ made: 'From "Cow Skin" by GSCreations, sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b, CC BY 4.0. Changed: see tools/cow.', points: order.length, low, size, layout, ...rig });
-head += ' '.repeat((4 - ((Buffer.byteLength(head) + 1) % 4)) % 4) + '\n';
-writeFileSync(out, Buffer.concat([Buffer.from(head), ...chunks]));
-console.log(order.length, 'points,', Buffer.byteLength(head) + at, 'bytes');
+const page = JSON.stringify({ made: 'From "Cow Skin" by GSCreations, sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b, CC BY 4.0. Changed: see tools/cow.', points: order.length, low, size, layout, ...rig, numbers: Buffer.concat(chunks).toString('base64') });
+writeFileSync(out, page + '\n');
+console.log(order.length, 'points,', page.length, 'bytes');

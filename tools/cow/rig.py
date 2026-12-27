@@ -1,4 +1,4 @@
-"""Makes art/cow.bin and art/hide-*.webp: one real cow, given bones, a jaw that opens and six coats.
+"""Makes art/cow.json and art/hide-*.webp: one real cow, given bones, a jaw that opens and six coats.
 
 Source: "Cow Skin" by GSCreations, https://sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b
 (CC BY 4.0). Changes made here: turned and moved, udder widened, horns, teats and eyes taken off to be

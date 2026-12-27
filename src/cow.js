@@ -2,7 +2,7 @@
 // She faces +X. The milker sits on her right, at +Z.
 //
 // The shape is "Cow Skin" by GSCreations (CC BY 4.0), rigged and repainted by tools/cow, which
-// writes art/cow.bin and the hides.
+// writes art/cow.json and the hides.
 import * as THREE from 'three';
 import { matte, mesh, rig, pin, damp, clamp, lerp, scatter, NOISE } from './kit.js';
 
@@ -11,12 +11,12 @@ const art = (name) => new URL(`../art/${name}`, import.meta.url).href;
 // --- Her shape, read once ---
 
 const made = await (async () => {
-  const got = await fetch(art('cow.bin'));
+  const got = await fetch(art('cow.json'));
   if (!got.ok) throw new Error(`The cow did not arrive: ${got.status}`);
-  const file = await got.arrayBuffer(), line = new Uint8Array(file).indexOf(10);
-  const info = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 0, line)));
+  const { numbers, ...info } = await got.json(), text = atob(numbers), bytes = new Uint8Array(text.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = text.charCodeAt(i);
   const Kinds = { u8: Uint8Array, i8: Int8Array, u16: Uint16Array };
-  const raw = (name) => { const [kind, at, n] = info.layout[name]; return new Kinds[kind](file, line + 1 + at, n); };
+  const raw = (name) => { const [kind, at, n] = info.layout[name]; return new Kinds[kind](bytes.buffer, at, n); };
   const n = info.points, from = raw('position'), way = raw('normal'), fur = raw('fur'), kind = raw('kind'), load = raw('skinWeight');
   const position = new Float32Array(n * 3), normal = new Float32Array(n * 3), flesh = new Float32Array(n * 2), weight = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
@@ -57,7 +57,8 @@ const teatShape = (() => {
 // --- Her hide ---
 
 const hides = new Map(), coming = new Set();
-// Hides are 2048 dots square. The plain picture gets by on a quarter of that. Until hers arrives, a cow is one plain colour.
+// Hides are 2048 dots square. The plain picture gets by on a quarter of that. Until hers arrives, a cow
+// wears the other size if that is here already, or else one plain colour.
 function hide(name, small, colour = '#8080ff') {
   const key = `${name}${small ? '-small' : ''}`;
   if (hides.has(key)) return hides.get(key);
@@ -65,7 +66,8 @@ function hide(name, small, colour = '#8080ff') {
   dot.width = dot.height = 1;
   ink.fillStyle = colour;
   ink.fillRect(0, 0, 1, 1);
-  const texture = new THREE.CanvasTexture(dot), img = new Image();
+  const other = hides.get(small ? name : `${name}-small`);
+  const texture = new THREE.CanvasTexture(other?.userData.here ? other.image : dot), img = new Image();
   texture.flipY = false;
   texture.anisotropy = 8;
   if (name !== 'lie') texture.colorSpace = THREE.SRGBColorSpace;
@@ -80,7 +82,7 @@ function hide(name, small, colour = '#8080ff') {
     }
     texture.dispose();       // the new picture is another size
     texture.image = picture;
-    texture.needsUpdate = true;
+    texture.needsUpdate = texture.userData.here = true;
   }).catch((e) => console.warn(`No hide for ${name}`, e)).finally(() => coming.delete(job));
   coming.add(job);
   return texture;
