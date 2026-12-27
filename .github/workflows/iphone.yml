@@ -5,7 +5,7 @@ name: iPhone app
 on:
   workflow_dispatch:
   push:
-    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'art/**', 'icon.png', 'manifest.webmanifest', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'ios/**', '.github/workflows/iphone.yml']
+    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'art/**', 'audio/**', 'icon.png', 'manifest.webmanifest', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'ios/**', '.github/workflows/iphone.yml']
 
 permissions:
   contents: read

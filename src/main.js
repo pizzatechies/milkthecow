@@ -3,12 +3,15 @@ import * as THREE from 'three';
 import { Morning, RULES, tally, ribbon } from './sim.js';
 import { DAYS, COWS, UPGRADES, dayPlan } from './herd.js';
 import { World, height } from './world.js';
-import { Cow } from './cow.js';
+import { Cow, dressed } from './cow.js';
 import { Pail, Hands, Yard, PAIL_HOME } from './props.js';
 import { Milk } from './milk.js';
 import { Cat, Flies } from './critters.js';
 import { Sound } from './audio.js';
-import { V, damp, lerp, clamp, ease } from './kit.js';
+import { STATIONS } from './radio.js';
+import { Look, LEVELS } from './look.js';
+import { Sun } from './sun.js';
+import { V, damp, lerp, clamp, ease, setPlain } from './kit.js';
 import * as ui from './ui.js';
 
 const { $, touch } = ui;
@@ -17,7 +20,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // --- What is remembered between visits ---
 
 const KEY = 'milkthecow.v1';
-const blank = () => ({ day: 0, coins: 0, owned: [], caps: [], litres: 0, seen: {}, muted: false });
+const blank = () => ({ day: 0, coins: 0, owned: [], caps: [], litres: 0, seen: {}, muted: false, station: 0, look: null });
 let save = blank();
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* private window: play without saving */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* as above */ } };
@@ -26,30 +29,31 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } ca
 
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 } catch (e) {
   $('start').textContent = 'This browser can’t draw 3D';
   $('splash').classList.add('done');
   throw e;
 }
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
 
 // In Apple's iPhone simulator, soft shadow maps came out as shade everywhere. So before building
 // the farm, light a small slab with a post on it: one side must come out dark and the other bright.
 function shadowsWork(type) {
   renderer.shadowMap.type = type;
-  const lab = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  const white = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  const lab = new THREE.Scene(), eye = new THREE.PerspectiveCamera(90, 1, 0.1, 10);
+  const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 });
   const slab = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.2), white), post = new THREE.Mesh(new THREE.BoxGeometry(1, 4, 0.2), white);
-  const lamp = new THREE.DirectionalLight('#ffffff', 3);
+  const lamp = new Sun('#ffffff', 3);
   slab.receiveShadow = post.castShadow = lamp.castShadow = true;
   eye.position.z = 0.6;            // in front of the slab, behind the post
   post.position.set(-0.5, 0, 1.5); // shades the left half
   lamp.position.set(0, 0, 4);
-  lamp.shadow.mapSize.set(64, 64);
-  Object.assign(lamp.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 8 });
+  lamp.shadow.reach = [2, 4];
+  lamp.shadow.mapSize.set(128, 128);
   lab.add(slab, post, lamp);
   const shot = new THREE.WebGLRenderTarget(8, 8), px = new Uint8Array(8 * 8 * 4);
   renderer.setRenderTarget(shot);
@@ -62,12 +66,23 @@ function shadowsWork(type) {
 }
 const shadows = [['soft', THREE.PCFShadowMap], ['plain', THREE.BasicShadowMap]].find(([, type]) => shadowsWork(type))?.[0] || 'off';
 if (shadows === 'off') renderer.shadowMap.enabled = false;
-let sharpness = Math.min(devicePixelRatio || 1, touch ? 1.75 : 2);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 400);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 420);
+const look = new Look(renderer, scene, camera);
+
+// How good a picture to try for. A phone that draws in software gets the plain one.
+const chip = (() => {
+  const gl = renderer.getContext(), more = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+})();
+const drawnByHand = /swiftshader|llvmpipe|software|emulat|paravirtual/i.test(chip);
+let level = save.look ?? (drawnByHand ? 0 : touch ? 1 : 2);
+let sharpness = 1;
 const sound = new Sound();
 sound.muted = save.muted;
+
+sound.radio.station = save.station;
 
 let world, pail, hands, yard, milk, cat, flies;
 const herd = new Map();
@@ -77,8 +92,10 @@ let screen = 'loading', lesson = null, hush = 1, shake = 0, clockTime = 0;
 const cowFor = (id) => {
   if (!herd.has(id)) {
     const cow = new Cow({ id, ...COWS[id] });
+    cow.setFur(LEVELS[level].fur);
     cow.root.visible = false;
     scene.add(cow.root);
+    world.light();
     herd.set(id, cow);
   }
   return herd.get(id);
@@ -105,7 +122,7 @@ const VIEWS = {
     ? { from: V(1.85, 1.42, 3.05), at: V(0.28, 1.22, 0), fov: 40 }
     : { from: V(2.0, 1.45, 3.5), at: V(0.98, 1.6, 0), fov: 46 }),
   stool: (a) => {
-    const mid = lerp(0.24, -0.2, clamp((a - 0.6) / 0.95)), half = 1.17, near = 3.5;
+    const mid = lerp(0.24, 0.12, clamp((a - 0.6) / 0.95)) - 0.2 * clamp((a - 1.55) / 0.5), half = 1.17, near = 3.5;
     const fov = clamp((2 * Math.atan(half / near / a) * 180) / Math.PI, 40, 62);
     const back = Math.max(near, half / (a * Math.tan((fov * Math.PI) / 360)));
     return { from: V(mid - 0.05, 1.3 + (back - near) * 0.1, back), at: V(mid, a > 1 ? 1.03 : 0.88, 0), fov };
@@ -134,12 +151,33 @@ function moveCamera(dt) {
   camera.updateMatrixWorld(true);
 }
 
+function setLevel(n) {
+  level = clamp(n, 0, LEVELS.length - 1);
+  const wanted = LEVELS[level];
+  look.set(wanted);
+  if (wanted.post) {
+    look.focus = 3.5;
+    resize();
+    moveCamera(0);
+    if (!look.works()) return setLevel(0);
+  }
+  setPlain(scene, !wanted.post);
+  world.setLevel(wanted);
+  world.sun.shadow.autoUpdate = wanted.post;
+  for (const cow of herd.values()) cow.setFur(wanted.fur);
+  sharpness = Math.min(devicePixelRatio || 1, wanted.sharp);
+  slowFrames = 0;
+  resize();
+  $('looks').textContent = `Graphics: ${wanted.name}`;
+}
+
 function resize() {
   renderer.setPixelRatio(sharpness);
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   eye.set = false;
+  world.tall.value = innerHeight * sharpness;
 }
 
 const spot = V(0, 0, 0);
@@ -201,7 +239,6 @@ function startDay() {
 let result = null;
 function endDay() {
   result = tally(morning);
-  sound.radio(0);
   sound.buzz(0);
   sound.horn();
   ui.coach('');
@@ -256,9 +293,25 @@ function nextDay() {
 }
 
 function pause(on) {
-  if (on && screen === 'play' && morning.phase !== 'over') { go('paused'); sound.pause(true); letGo(); }
-  else if (!on && screen === 'paused') { go('play'); sound.pause(false); }
+  // The barn radio plays on. Only leaving the game altogether turns the sound off.
+  if (on && screen === 'play' && morning.phase !== 'over') { go('paused'); sound.buzz(0); letGo(); }
+  else if (!on && screen === 'paused') go('play');
 }
+
+// --- The radio ---
+
+let sign = 0;
+function tune(by) {
+  const n = STATIONS.length + 1, at = save.station ?? STATIONS.length;
+  const next = (at + by + n) % n;
+  save.station = next === STATIONS.length ? null : next;
+  keep();
+  sound.radio.tune(save.station);
+  sign = 4;
+  ui.tuner(sound.radio.now);
+}
+sound.radio.turned = () => ui.tuner(sound.radio.now);
+ui.tuner(sound.radio.now);
 
 // --- The first morning, learned by doing ---
 
@@ -320,12 +373,13 @@ function react(events) {
         star.root.position.set(-5.4, 0, 0);
         star.want = { look: 0, graze: 0, chew: 0, beat: morning.beat };
         star.graze = 0; star.full = 1;
+        if (Math.random() < 0.6) star.call(sound.moo(star.data, 'snort', { pan: -0.8, far: 0.25 }));
         break;
       }
       case 'ready':
         star.want.look = 1; star.want.chew = 1;
-        star.moo = 1.1;
-        sound.moo(star.voice);
+        star.call(sound.moo(star.data, 'moo'));
+        nextHum = 7 + Math.random() * 6;
         break;
       case 'full':
         if (e.swapped && e.streak > 0 && e.streak % 10 === 0) {
@@ -348,6 +402,7 @@ function react(events) {
       case 'pailAway': sound.whoosh(); break;
       case 'kickWarn':
         sound.warn();
+        star.call(sound.moo(star.data, 'snort', { pan: 0.35, gain: 1.2 }));
         if (!save.seen.kick) hush = 0.28;
         firstTime('kick', touch ? 'Hoof up! Pull the pail away.' : 'Hoof up! Press ↓ to pull the pail away.', 1.4);
         break;
@@ -405,15 +460,13 @@ function react(events) {
         break;
       case 'dry':
       case 'sentOff':
-        star.moo = 1.1;
-        sound.moo(star.voice * 1.06, 1.0, 0.24);
+        star.call(sound.moo(star.data, 'moo', { pan: 0.15, gain: 0.85 }));
         if (morning.mood > 0.5) { star.b.head.getWorldPosition(a); milk.love(a.setY(a.y + 0.3), 3); }
         ui.note(e.type === 'dry' ? `${star.data.name} is dry` : `Off you go, ${star.data.name}`, innerWidth / 2, innerHeight * 0.34, 'gold');
         leave();
         break;
       case 'stormOff':
-        star.moo = 1.1;
-        sound.moo(star.voice * 0.86, 1.3, 0.42);
+        star.call(sound.moo(star.data, 'bellow'));
         star.jolt = 1;
         ui.note(`${star.data.name} has had enough`, innerWidth / 2, innerHeight * 0.34, 'bad');
         leave();
@@ -448,13 +501,14 @@ const help = (target) => { if (screen === 'play') morning.help(target); };
 const KEYS = {
   ArrowLeft: 0, KeyA: 0, KeyF: 0, ArrowRight: 1, KeyD: 1, KeyJ: 1,
   ArrowDown: 'pail', KeyS: 'pail', Space: 'pail', ArrowUp: 'help', KeyW: 'help',
-  Enter: 'away', KeyN: 'away', Escape: 'pause', KeyP: 'pause', KeyM: 'mute',
+  Enter: 'away', KeyN: 'away', Escape: 'pause', KeyP: 'pause', KeyM: 'mute', KeyR: 'radio',
 };
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const does = KEYS[e.code];
   if (does === undefined) return;
   if (does === 'mute') { if (!e.repeat) $('mute').click(); return; }
+  if (does === 'radio') { if (!e.repeat) { sound.start(); tune(1); } return; }
   if (does === 'pause') { if (!e.repeat) pause(screen === 'play'); return; }
   if (screen !== 'play') return;
   e.preventDefault();
@@ -474,7 +528,14 @@ function touchedHand(x, y) {
   const close = Math.abs(x - mid) < reach && Math.abs(y - l.y) < reach * 1.2;
   return x < (close ? mid : innerWidth / 2) ? 0 : 1;
 }
+const ray = new THREE.Raycaster(), finger = new THREE.Vector2();
+const pointsAt = (e, thing) => {
+  finger.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+  ray.setFromCamera(finger, camera);
+  return ray.intersectObject(thing, true).length > 0;
+};
 $('view').addEventListener('pointerdown', (e) => {
+  if (screen !== 'paused' && pointsAt(e, yard.dial)) { sound.start(); tune(1); return; }
   if (screen !== 'play' || morning.phase !== 'milking') return;
   e.preventDefault();
   const reach = touch ? 62 : 46;
@@ -511,6 +572,12 @@ addEventListener('pointermove', (e) => {
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 $('pail').addEventListener('pointerdown', (e) => { e.preventDefault(); pullPail(); });
+// Say hello to Daisy.
+$('title').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button') || !pointsAt(e, star.chest)) return;
+  sound.start();
+  if (!star.calling) star.call(sound.moo(star.data, 'moo', { pan: 0.2 }));
+});
 const on = (id, f) => {
   const button = $(id), act = () => { sound.start(); sound.click(); f(); };
   button.addEventListener('click', act);
@@ -526,12 +593,16 @@ const on = (id, f) => {
   });
 };
 on('start', () => toCard());
-on('fresh', () => { const muted = save.muted, seen = save.seen; save = { ...blank(), muted, seen }; keep(); toCard(); });
+on('fresh', () => { const { muted, seen, station, look: chosen } = save; save = { ...blank(), muted, seen, station, look: chosen }; keep(); toCard(); });
 on('go', startDay);
 on('next', nextDay);
 on('onward', toCard);
 on('resume', () => pause(false));
-on('quit', () => { sound.pause(false); startDay(); });
+on('quit', startDay);
+on('looks', () => { setLevel((level + 1) % LEVELS.length); save.look = level; keep(); });
+on('radioUp', () => tune(1));
+on('radioDown', () => tune(-1));
+$('radio').addEventListener('click', () => { sound.start(); tune(1); $('radio').blur(); });
 $('away').addEventListener('click', () => morning.sendOff());
 $('pause').addEventListener('click', () => pause(true));
 $('mute').addEventListener('click', () => {
@@ -544,13 +615,17 @@ $('mute').addEventListener('click', () => {
 });
 $('mute').classList.toggle('silent', save.muted);
 addEventListener('blur', () => pause(true));
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause(true);
+  sound.pause(document.hidden);
+});
 addEventListener('resize', resize);
 matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener('change', (e) => { if (e.matches) pause(true); });
 
 // --- Every frame ---
 
 const wasFull = [true, true];
+let nextHum = 8, nextCall = 12;
 
 function playFrame(dt) {
   const m = morning;
@@ -599,7 +674,11 @@ function playFrame(dt) {
 
   world.setTruck(1 - m.timeLeft / m.seconds, save.owned.includes('bumps'));
   world.setDawn(ease(1 - m.timeLeft / m.seconds));
-  sound.radio(save.owned.includes('radio') && milking ? m.beat : 0);
+  // Content cows talk to themselves; the others call across the meadow.
+  if (milking && m.mood > 0.68 && !m.kick && (nextHum -= slow) < 0) {
+    if (!cow.calling) cow.call(sound.moo(cow.data, 'hum', { pan: 0.35, gain: 0.8 }));
+    nextHum = 9 + Math.random() * 9;
+  }
   sound.buzz(flies.active().length);
   ui.hud(m);
 
@@ -620,8 +699,13 @@ function stride(cow, x, dt) {
 
 function update(dt) {
   clockTime += dt;
-  if (screen === 'paused') return;
   const m = morning, playing = screen === 'play' && m;
+  sound.radio.beat = m && (playing || screen === 'paused') && m.phase === 'milking' ? m.beat : 0.6;
+  sound.radio.clear = save.owned.includes('radio');
+  sound.tick();
+  if (sign > 0 && (sign -= dt) <= 0) sign = 0;
+  $('tuner').classList.toggle('show', sign > 0);
+  if (screen === 'paused') return;
   if (playing && m.phase !== 'over') playFrame(dt);
 
   const milking = playing && m.phase === 'milking';
@@ -644,12 +728,23 @@ function update(dt) {
   milk.update(dt * hush, pail);
   cat.update(dt, playing && !!m.cat);
   flies.update(dt);
-  yard.update(clockTime, playing ? m.beat : 1, save.owned.includes('radio') && milking);
+  yard.update(clockTime, sound.radio.beat, save.station);
+  if ((nextCall -= dt) < 0) {
+    nextCall = 13 + Math.random() * 18;
+    const away = [...herd.values()].filter((cow) => cow !== star && cow.root.visible);
+    const cow = away[Math.floor(Math.random() * away.length)];
+    if (cow) cow.call(sound.moo(cow.data, 'moo', { pan: clamp(cow.root.position.x / 6, -0.8, 0.8), far: 0.55, gain: 0.8 }));
+  }
   world.update(dt);
-  sound.tick();
   moveCamera(dt);
 }
-const draw = () => renderer.render(scene, camera);
+let frame = 0;
+const draw = () => {
+  renderer.info.reset();
+  world.sun.shadow.needsUpdate = frame++ % 2 === 0;   // the plain picture redraws its shadows every other time
+  look.focus = damp(look.focus, eye.from.distanceTo(eye.at) + (view === 'yard' ? 1 : 0), 4, 1 / 60);
+  look.draw();
+};
 
 // If the machine is struggling, soften the picture rather than drop the beat.
 let slowFrames = 0, then = 0;
@@ -661,18 +756,20 @@ function loop(now) {
   update(Math.min(real, 1 / 20));
   draw();
   slowFrames = real > 1 / 42 && real < 0.5 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-  if (slowFrames > 50 && sharpness > 0.7) {
-    sharpness = Math.max(0.7, sharpness * 0.8);
+  if (slowFrames > 50) {
     slowFrames = 0;
-    renderer.setPixelRatio(sharpness);
-    renderer.setSize(innerWidth, innerHeight, false);
+    if (sharpness > 1.05) {
+      sharpness = Math.max(1, sharpness * 0.8);
+      resize();
+    } else if (level > 0 && save.look === null) setLevel(level - 1);
+    else if (sharpness > 0.7) { sharpness = Math.max(0.7, sharpness * 0.8); resize(); }
   }
 }
 
 // --- Open the gate ---
 
 function open() {
-  world = new World(scene, { blades: touch ? 5000 : 9000, shadow: touch ? 1024 : 2048 });
+  world = new World(scene, renderer, { fine: drawnByHand ? 256 : 512, blades: touch ? 42000 : 60000 });
   yard = new Yard(scene);
   pail = new Pail();
   hands = new Hands();
@@ -681,8 +778,8 @@ function open() {
   cat = new Cat(scene);
   flies = new Flies(scene);
   yard.show(save.owned);
-  resize();
   toTitle();
+  setLevel(level);
   for (let i = 0; i < 60; i++) star.update(1 / 30);
   $('start').disabled = false;
   document.activeElement?.blur();
@@ -694,7 +791,8 @@ Promise.all([...$('splash').children].map((img) => img.decode().catch(() => {}))
   const shown = performance.now();
   requestAnimationFrame(() => setTimeout(() => {
     open();
-    setTimeout(() => $('splash').classList.add('done'), Math.max(0, shown + SPLASH - performance.now()));
+    const patience = new Promise((done) => setTimeout(done, 9000));
+    Promise.race([dressed(), patience]).then(() => setTimeout(() => $('splash').classList.add('done'), Math.max(0, shown + SPLASH - performance.now())));
   }, 30));
 });
 
@@ -703,5 +801,6 @@ window.__game = {
   update, draw, press, release, pullPail, help,
   get morning() { return morning; }, get screen() { return screen; }, get save() { return save; }, set save(v) { save = v; },
   get info() { return renderer.info.render; },
-  shadows,
+  shadows, setLevel, tune, chip, cowFor, scene, camera, look, pause,
+  get level() { return LEVELS[level].name; }, get radio() { return sound.radio.now; },
 };

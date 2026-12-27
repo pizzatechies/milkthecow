@@ -17,6 +17,7 @@ Then open http://localhost:8080. There is nothing to install or build; any stati
 | Shoo a fly, squirt the cat | ↑ | Click or tap it |
 | Send a nearly dry cow off early | Enter | The button that appears |
 | Pause, mute | Esc, M | Top right |
+| Next radio station | R | The radio button |
 
 ## How it works
 
@@ -25,8 +26,12 @@ Each cow refills at her own pace, and a contented cow gives more. A week is seve
 
 - `src/herd.js` holds the cows, days and shop. Change numbers here to retune the game.
 - `src/sim.js` is the rules, with no graphics, so it can be tested on its own.
-- `src/sdf.js` sculpts the animals from blended blobs. `cow.js`, `critters.js`, `props.js`, `world.js` and `milk.js` build the scene.
-- `src/audio.js` makes every sound in code. `src/ui.js` is the signs and screens. `src/main.js` ties it together.
+- `src/cow.js` brings the cows to life: a rigged model (`art/cow.bin`), one painted hide per cow (`art/hide-*.webp`), hair, eyes, mouth and udder.
+  `src/sdf.js` sculpts the smaller animals from blended blobs. `critters.js`, `props.js`, `world.js` and `milk.js` build the rest.
+- `src/look.js` is the camera's side of the picture: depth of field, glow, film colour, and the three graphics levels
+  (Fast, Balanced, Full). The game picks one to suit the device; players can change it on the pause screen.
+- `src/radio.js` is the barn radio. Its eight stations play music written and performed by code, so there are no songs to license.
+- `src/audio.js` makes the other sounds. The moos are recordings of real cows, in `audio/`. `src/ui.js` is the signs and screens. `src/main.js` ties it together.
 
 Progress is saved in the browser's local storage.
 
@@ -60,11 +65,37 @@ npm ci && npm run apk
 - **IPA:** unsigned. An iPhone will not open it until it is signed with an Apple account, either by a
   sideloading tool or by opening `ios/App/App.xcodeproj` in Xcode and choosing your team.
 - **Orientation:** both apps are landscape only. In a phone browser held upright, the game asks the player to turn it.
-- **Icons and splash:** `python3 tools/icons.py` recuts every size from Daisy's portrait (`tools/icon/daisy.png`) and
-  the Pizza Technologies badge (`art/powered-by.png`). To change the portrait, edit `tools/icon/portrait.html`, run
-  `npm start`, then `node tools/icon/render.cjs out.png tilt=0.07` (needs Playwright). The badge's logo is from
-  pizzatechnologies.dpdns.org.
+- **Icons and splash:** `python3 tools/icons.py` recuts every size from Daisy's two portraits (`tools/icon/face.webp`,
+  `whole.webp`; `flat.webp` is just her markings), the farm behind her (`farm.jpg`) and the Pizza Technologies badge (`art/powered-by.png`). The portraits are
+  photographs of the cow in the game, lit by dozens of lights at once. To take a new one, run `npm start`, then
+  `node tools/icon/render.cjs http://localhost:8080 out.png "w=1536&suns=8&skies=26&from=2.95,1.25,.1&at=1.76,1.335,0&fov=50"`
+  (needs Playwright). The badge's logo is from pizzatechnologies.dpdns.org.
+
+## The cow
+
+`art/cow.bin` and the hides are made by three scripts in `tools/cow`, run in this order. They need Python with numpy and Pillow,
+Node, the original model as a `.glb`, and the `meshoptimizer` package.
+
+```bash
+python3 tools/cow/rig.py cow.glb work                      # bones, jaw, udder, horns
+```
+
+```bash
+node tools/cow/thin.mjs work node_modules/meshoptimizer art/cow.bin   # fewer triangles, packed small
+```
+
+```bash
+python3 tools/cow/coats.py work art lie && python3 tools/cow/coats.py work art daisy   # then each other cow
+```
 
 ## Licences
 
 three.js 0.187.0 is bundled in `vendor/` (MIT). Modak and Baloo 2 are bundled in `fonts/` (SIL Open Font License).
+
+The cow is based on ["Cow Skin"](https://sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b) by
+[GSCreations](https://sketchfab.com/gscreations2508), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+It has been rigged, reshaped, thinned and repainted. The licence asks for this credit wherever the cow is used, so keep it
+here and on the pause screen.
+
+The recordings in `audio/` are public domain (CC0), from Freesound: 233127, 233128, 233129, 233130, 233133, 233134, 233138 and
+233141 by JarredGibb, and 700378, 700379 and 700380 by manofham. They have been trimmed and cleaned.

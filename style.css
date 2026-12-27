@@ -81,6 +81,22 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 }
 #coach.show { opacity: 1; scale: 1; }
 
+/* The barn radio. Always there on the title and when paused; in play it shows for a moment. */
+#tuner { position: fixed; z-index: 3; right: calc(20px + var(--safe-r)); bottom: calc(20px + var(--safe-b)); width: 316px; display: none; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 2px 8px; padding: 9px 12px 11px; text-align: center; }
+[data-screen="title"] #tuner, [data-screen="paused"] #tuner { display: grid; }
+[data-screen="play"] #tuner.show { display: grid; top: calc(118px + var(--safe-t)); bottom: auto; pointer-events: none; }
+[data-screen="play"] #tuner { grid-template-columns: minmax(0, 1fr); width: 240px; }
+@media (min-width: 1240px) { [data-screen="play"] #tuner.show { top: auto; bottom: calc(24px + var(--safe-b)); } }
+@media (hover: hover) and (max-width: 1240px) { [data-screen="title"] #tuner { bottom: 84px; } }
+[data-screen="play"] #tuner button { display: none; }
+#tuner button { width: 44px; height: 44px; border-radius: 50%; background: #dbe6fa; color: var(--cobalt); }
+#tuner svg { width: 24px; height: 24px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+#tuner p { display: grid; line-height: 1.15; min-width: 0; }
+#tuner b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tuner span { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dial { grid-column: 1 / -1; position: relative; height: 12px; margin: 4px 6px 0; background: repeating-linear-gradient(90deg, var(--cobalt) 0 2px, transparent 2px 5%) 0 100% / 100% 7px no-repeat; }
+.dial i { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -1px; border-radius: 2px; background: var(--barn); transition: left .45s cubic-bezier(.3, 1.5, .6, 1); }
+
 .pad {
   position: absolute; bottom: calc(26px + var(--safe-b)); width: 136px; height: 136px; border-radius: 50%;
   background: #86a9ea; overflow: hidden;
@@ -123,7 +139,7 @@ kbd { display: inline-grid; place-items: center; min-width: 32px; height: 32px; 
 /* --- Splash --- */
 /* Sized by the longer side, to sit exactly over the launch picture the phone shows first. */
 #splash { position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; gap: 1.6vmax; background: #ffc42e; transition: opacity .45s, visibility .45s; }
-#splash img { display: block; width: auto; height: 21vmax; }
+#splash img { display: block; width: auto; height: 24vmax; }
 #splash img + img { height: 10.5vmax; }
 #splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
 
@@ -133,6 +149,7 @@ kbd { display: inline-grid; place-items: center; min-width: 32px; height: 32px; 
 [data-screen="fair"] #fair, [data-screen="paused"] #paused { display: grid; }
 #card, #fair, #paused, #tally { place-items: center; }
 #paused { background: rgb(22 35 92 / .35); }
+.plate .made { font-size: 12.5px; line-height: 1.3; font-weight: 500; opacity: .8; }
 h1, h2 { font-family: Modak, "Baloo 2", system-ui, sans-serif; font-weight: 400; line-height: .92; text-wrap: balance; }
 #title { grid-template-rows: auto 1fr; justify-items: start; padding-inline: calc(clamp(20px, 5vw, 76px) + var(--safe-l)) calc(clamp(20px, 5vw, 76px) + var(--safe-r)); pointer-events: none; }
 #title button { pointer-events: auto; }
@@ -222,6 +239,13 @@ h1 { font-size: clamp(84px, min(15.5vw, 25vh), 208px); line-height: .74; color: 
   .bar > div { height: 9px; }
   .tank { height: 18px; }
   .tools { justify-self: end; }
+  #tuner { right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); width: 280px; padding: 6px 10px 8px; }
+  #tuner b { font-size: 16px; }
+  #tuner span { font-size: 13px; }
+  [data-screen="play"] #tuner { width: 212px; padding: 4px 10px 6px; border-width: 4px; border-radius: 13px; }
+  [data-screen="play"] #tuner.show { top: calc(8px + var(--safe-t)); right: calc(68px + var(--safe-r)); }
+  #paused { place-items: center start; }
+  #paused .plate { width: 308px; gap: 4px; }
   #coach { left: calc(14px + var(--safe-l)); top: calc(80px + var(--safe-t)); translate: 0; max-width: 300px; padding: 7px 16px; font-size: 16px; text-align: left; }
   .pad { width: 112px; height: 112px; bottom: calc(8px + var(--safe-b)); }
   .middle { bottom: calc(10px + var(--safe-b)); width: min(190px, 24vw); gap: 5px; }
@@ -270,6 +294,9 @@ h1 { font-size: clamp(84px, min(15.5vw, 25vh), 208px); line-height: .74; color: 
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) and (max-width: 740px) {
   .top { grid-template-columns: minmax(0, 116px) minmax(0, 150px) minmax(0, 124px) 1fr; gap: 6px; }
   .top .sign { padding-inline: 9px; }
+  [data-screen="play"] #tuner { width: 146px; }
+  [data-screen="play"] #tuner b { font-size: 14px; }
+  #tuner { width: 268px; }
   .bar { grid-template-columns: 34px 1fr; gap: 5px; }
   #tally .plate.shop h2 { font-size: 24px; }
   .shop > p { font-size: 15px; }

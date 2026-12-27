@@ -1,9 +1,36 @@
-// All the sound, made on the spot. Milk rings on an empty pail and hushes as it fills,
-// the way it does in a real barn.
+// All the sound. The cows are recordings of real ones; everything else is made on the spot.
+// Milk rings on an empty pail and hushes as it fills, the way it does in a real barn.
+import { Radio } from './radio.js';
+
+// Real calls (see the README for who recorded them). open and shut are the seconds at which her
+// mouth opens and closes, so that the cow on screen can match; level evens out the loudness.
+const CALLS = {
+  moo1: { open: 0.52, shut: 1.71, level: 0.95 }, moo2: { open: 0.52, shut: 1.41, level: 0.8 }, moo3: { open: 0.66, shut: 1.39, level: 1 },
+  moo4: { open: 0.34, shut: 1.41, level: 0.7 }, moo5: { open: 0.5, shut: 1.35, level: 0.85 }, moo6: { open: 0.4, shut: 1.27, level: 0.85 },
+  moo7: { open: 0.24, shut: 1.03, level: 1 }, moo8: { open: 0.3, shut: 1.29, level: 1.4 }, moo9: { open: 0.32, shut: 1.19, level: 1.25 },
+  hum: { open: 9, shut: 9, level: 1.5 }, snort: { open: 9, shut: 9, level: 1.2 },
+};
+// Each cow has her own two calls, and her size sets how deep they come out.
+const VOICES = {
+  daisy: ['moo2', 'moo5'], buttercup: ['moo7', 'moo8'], pepper: ['moo6', 'moo9'],
+  doris: ['moo3', 'moo1'], morag: ['moo1', 'moo3'], duchess: ['moo4', 'moo8'],
+};
+
 const wrap = (f) => function (...a) { if (this.ctx && !this.muted) f.apply(this, a); };
 
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.song = null; }
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.clips = {};
+    this.radio = new Radio(this);
+    this.files = Object.keys(CALLS).map(async (name) => {
+      const got = await fetch(new URL(`../audio/${name}.wav`, import.meta.url));
+      if (!got.ok) throw new Error(`${name}: ${got.status}`);
+      return [name, await got.arrayBuffer()];
+    });
+    this.files.forEach((f) => f.catch(() => { /* she stays quiet; the game goes on */ }));
+  }
 
   // Browsers only allow this from a click or key press.
   start() {
@@ -19,6 +46,26 @@ export class Sound {
     this.hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.hiss.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    this.files.forEach((f) => f.then(async ([name, bytes]) => { this.clips[name] = await c.decodeAudioData(bytes); }).catch(() => {}));
+
+    // Her voice comes back off the barn a moment later.
+    this.yard = c.createConvolver();
+    const long = Math.floor(c.sampleRate * 1.1), room = c.createBuffer(2, long, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const e = room.getChannelData(ch);
+      let soft = 0;
+      for (let i = 0; i < long; i++) {
+        const u = i / long;
+        soft += ((Math.random() * 2 - 1) * (1 - u) ** 5 * 0.25 - soft) * (0.5 - u * 0.35);
+        e[i] = i < c.sampleRate * 0.02 ? 0 : soft;
+      }
+      for (const [at, g] of [[0.031, 0.35], [0.058, 0.26], [0.094, 0.3], [0.143, 0.16]]) e[Math.floor((at + ch * 0.0035) * c.sampleRate)] += g;
+    }
+    this.yard.buffer = room;
+    const wet = c.createGain();
+    wet.gain.value = 0.5;
+    this.yard.connect(wet).connect(this.out);
 
     const wind = this.loopNoise('lowpass', 420, 0.5);
     wind.gain.value = 0.022;
@@ -88,29 +135,6 @@ const sounds = {
   },
   ready(hand) { this.tone({ dur: 0.09, type: 'triangle', from: hand ? 784 : 659, gain: 0.045 }); },
   rushed() { this.noise({ dur: 0.14, from: 700, to: 380, q: 2.4, gain: 0.16 }); },
-  moo(voice = 1, length = 1.15, gain = 0.3) {
-    const c = this.ctx, t = c.currentTime;
-    const o = c.createOscillator(), g = c.createGain(), low = c.createBiquadFilter(), nose = c.createBiquadFilter(), mix = c.createGain();
-    const shake = c.createOscillator(), depth = c.createGain();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(118 * voice, t);
-    o.frequency.linearRampToValueAtTime(168 * voice, t + length * 0.3);
-    o.frequency.linearRampToValueAtTime(150 * voice, t + length * 0.7);
-    o.frequency.linearRampToValueAtTime(98 * voice, t + length);
-    shake.frequency.value = 6.2; depth.gain.value = 3.2;
-    shake.connect(depth).connect(o.frequency);
-    low.type = 'lowpass'; low.Q.value = 5;
-    low.frequency.setValueAtTime(240, t);
-    low.frequency.linearRampToValueAtTime(760 * voice, t + length * 0.38);
-    low.frequency.linearRampToValueAtTime(420, t + length);
-    nose.type = 'peaking'; nose.frequency.value = 980 * voice; nose.gain.value = 9; nose.Q.value = 3;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(gain, t + 0.12);
-    g.gain.setValueAtTime(gain, t + length * 0.7);
-    g.gain.exponentialRampToValueAtTime(0.001, t + length);
-    o.connect(low).connect(nose).connect(mix).connect(g).connect(this.out);
-    o.start(t); shake.start(t); o.stop(t + length + 0.05); shake.stop(t + length + 0.05);
-  },
   hoof(gain = 0.13) { this.noise({ dur: 0.08, from: 420, to: 170, q: 2.4, gain, attack: 0.002 }); },
   warn() {
     this.noise({ dur: 0.26, from: 520, to: 1500, q: 1.1, gain: 0.22, attack: 0.03 });
@@ -153,19 +177,28 @@ Sound.prototype.buzz = function (n) {
   if (this.ctx) this.wings.gain.setTargetAtTime(n * 0.02, this.ctx.currentTime, 0.08);
 };
 
-// The barn radio: an easy two-step whose tempo is the cow's own rhythm.
-const CHORDS = [[196, 247, 294], [196, 247, 294], [262, 330, 392], [196, 247, 294], [294, 370, 440], [262, 330, 392], [196, 247, 294], [294, 370, 440]];
-const TUNE = [587, 0, 494, 587, 659, 587, 494, 0, 659, 0, 784, 659, 587, 0, 494, 440, 440, 494, 587, 0, 659, 587, 494, 440, 392, 0, 494, 587, 494, 440, 392, 0];
-
-Sound.prototype.radio = function (beat) {
-  if (!this.ctx) return;
-  if (!beat) { this.song = null; return; }
-  if (this.song) { this.song.beat = beat; return; }
-  const tinny = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-  tinny.type = 'bandpass'; tinny.frequency.value = 1150; tinny.Q.value = 0.55;
-  g.gain.value = 0.55;
-  tinny.connect(g).connect(this.out);
-  this.song = { beat, step: 0, next: this.ctx.currentTime + 0.1, out: tinny };
+// A real cow. Returns how long she calls for and when her mouth moves, for the cow on screen.
+// how: 'moo', 'bellow', 'hum' or 'snort'. pan: -1 to 1. far: 0 beside you, 1 across the meadow.
+Sound.prototype.moo = function (cow, how = 'moo', { pan = 0, far = 0, gain = 1 } = {}) {
+  const name = how === 'hum' || how === 'snort' ? how : VOICES[cow.id][Math.random() < 0.5 ? 0 : 1];
+  const { open, shut, level } = CALLS[name];
+  const rate = cow.voice ** 0.75 * (how === 'bellow' ? 0.93 : 1) * (0.975 + Math.random() * 0.05);
+  const call = { long: (this.clips[name]?.duration ?? 1.5) / rate, open: open / rate, shut: shut / rate };
+  const buffer = this.clips[name];
+  if (!this.ctx || this.muted || !buffer) return call;
+  const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), air = c.createBiquadFilter(), send = c.createGain();
+  s.buffer = buffer;
+  s.playbackRate.value = rate;
+  g.gain.value = level * gain * (how === 'bellow' ? 0.85 : how === 'moo' ? 0.55 : 0.5) * (1 - far * 0.8);
+  air.type = 'lowpass';
+  air.frequency.value = 11000 * (1 - far) ** 2 + 900;
+  send.gain.value = 0.28 + far * 0.9;
+  let end = s.connect(air).connect(g);
+  if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; end = end.connect(p); }
+  end.connect(this.out);
+  end.connect(send).connect(this.yard);
+  s.start();
+  return call;
 };
 
 Sound.prototype.tick = function () {
@@ -176,16 +209,5 @@ Sound.prototype.tick = function () {
     for (let i = 0; i < n; i++) this.tone({ at: i * 0.12, dur: 0.09, from: f, to: f * (0.75 + Math.random() * 0.6), gain: 0.014 });
     this.nextBird = now + 1.5 + Math.random() * 4;
   }
-  const s = this.song;
-  if (!s) return;
-  if (s.next < now - 0.5) s.next = now;
-  while (s.next < now + 0.12) {
-    const at = Math.max(0, s.next - now), chord = CHORDS[Math.floor(s.step / 4) % CHORDS.length], q = s.step % 4;
-    if (q % 2 === 0) this.tone({ at, dur: 0.3, type: 'triangle', from: chord[q ? 2 : 0] / 2 * (q ? 1 : 1), gain: 0.3, out: s.out });
-    else chord.forEach((f, i) => this.tone({ at: at + i * 0.008, dur: 0.16, type: 'triangle', from: f * 2, gain: 0.07, out: s.out }));
-    const note = TUNE[s.step % TUNE.length];
-    if (note && Math.floor(s.step / 32) % 3 !== 2) this.tone({ at, dur: s.beat * 0.95, type: 'square', from: note, gain: 0.05, attack: 0.012, out: s.out });
-    s.step++;
-    s.next += s.beat;
-  }
+  this.radio.tick();
 };

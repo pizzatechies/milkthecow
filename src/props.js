@@ -1,15 +1,28 @@
 // Things within arm's reach: the pail, your hands, the churns, and what you buy at the shop.
 import * as THREE from 'three';
-import { matte, mesh, clay, canvasTexture, damp, lerp, clamp, ease, scatter, V } from './kit.js';
+import { matte, mesh, clay, canvasTexture, damp, lerp, clamp, ease, scatter, V, NOISE, surface, speckle, shade, blend } from './kit.js';
 
 export const PAIL_HOME = V(-0.345, 0, 0.215);
 const CHURN = V(-1.72, 0, -0.95);
 
-const enamel = matte({ color: '#fbfdfa', roughness: 0.22 });
-const cobalt = matte({ color: '#1f3fb4', roughness: 0.25 });
-const steel = matte({ color: '#b9c2cc', roughness: 0.35, metalness: 0.55 });
-export const milkWhite = matte({ color: '#fffdf6', roughness: 0.3, emissive: '#fff6e6', emissiveIntensity: 0.12, userData: { rim: 0.2 } });
+const enamel = matte({ color: '#f1f1ea', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, userData: { rim: 0.1 } }, {
+  vertex: { head: 'varying vec3 vPot;', body: 'vPot = position;' },
+  // Chipped along the foot, where it has been put down on stones for forty years.
+  fragment: { head: `varying vec3 vPot; ${NOISE}`, body: `
+    float chip = smoothstep(.9, .93, n3(vPot * 46.) * .8 + n3(vPot * 110.) * .2 + .2 * smoothstep(.045, .0, vPot.y) + .13 * smoothstep(.252, .264, vPot.y));
+    diffuseColor.rgb = mix(diffuseColor.rgb * (.94 + .06 * n3(vPot * 12.)), vec3(.05, .035, .035), chip);` },
+});
+const cobalt = matte({ color: '#1a37a6', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 });
+const steel = matte({ color: '#a9b0b8', roughness: 0.34, metalness: 1, userData: { rim: 0.05 } }, {
+  vertex: { head: 'varying vec3 vTin;', body: 'vTin = position;' },
+  fragment: { head: `varying vec3 vTin; ${NOISE}`,
+    body: 'float worn = n3(vTin * 15.) * .6 + n3(vTin * vec3(50., 7., 50.)) * .4; diffuseColor.rgb *= .72 + .4 * worn;',
+    rough: 'roughnessFactor = mix(.2, .58, smoothstep(.25, .75, worn));',
+    bump: 'rise = n3(vTin * 21.) * .0035;' },
+});
+export const milkWhite = matte({ color: '#fffaf0', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#fff1dc', emissiveIntensity: 0.1, userData: { rim: 0.1 } });
 
+const dark = matte({ color: '#1b1a1f', roughness: 0.5 });
 const lathe = (points, segments = 40) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments);
 
 export class Pail {
@@ -129,8 +142,15 @@ const fingerParts = (() => {
 
 export class Hands {
   constructor() {
-    this.skin = matte({ color: '#c78661', userData: { rim: 0.45 } });
-    const nail = matte({ color: '#f0c3a8', roughness: 0.4 });
+    this.skin = matte({ color: '#c39378', roughness: 0.56, userData: { rim: 0.12 } }, {
+      vertex: { head: 'varying vec3 vHand;', body: 'vHand = position;' },
+      fragment: { head: `varying vec3 vHand; ${NOISE}`,
+        body: 'float blush = n3(vHand * 38.); diffuseColor.rgb *= mix(vec3(.86, .82, .8), vec3(1.1, .98, .94), blush); diffuseColor.rgb *= .9 + .16 * n3(vHand * 260.);',
+        bump: 'rise = n3(vHand * vec3(170., 420., 170.)) * .0011 + n3(vHand * 480.) * .0004;',
+        // Blood under the skin: the edge of the shade glows a little red.
+        glow: 'vec3 toSun = normalize((viewMatrix * vec4(sunBeam, 0.)).xyz); float wrap = dot(normal, toSun); outgoingLight += diffuseColor.rgb * vec3(.3, .07, .04) * sunTint * smoothstep(-.5, .0, wrap) * smoothstep(.45, .0, wrap) * 1.2;' },
+    });
+    const nail = matte({ color: '#dba78c', roughness: 0.3 });
     const gingham = canvasTexture(64, 64, (c) => {
       c.fillStyle = '#f7faff'; c.fillRect(0, 0, 64, 64);
       c.fillStyle = 'rgba(31,63,180,.62)';
@@ -138,7 +158,10 @@ export class Hands {
     }, { repeat: [7, 27] });
     const cuffCloth = gingham.clone();
     cuffCloth.repeat.set(8, 2);
-    const cloth = matte({ map: gingham }), cuff = matte({ map: cuffCloth });
+    const woven = { vertex: { head: 'varying vec2 vCloth;', body: 'vCloth = uv;' }, fragment: { head: `varying vec2 vCloth; ${NOISE}`,
+      body: 'vec2 yarn = vCloth * vec2(420., 1500.); float knit = sin(yarn.x) * sin(yarn.y); diffuseColor.rgb *= .84 + .1 * knit + .12 * n2(vCloth * vec2(30., 90.));',
+      bump: 'rise = n2(vCloth * vec2(9., 26.)) * .012 + n2(vCloth * vec2(23., 40.) + 5.) * .004;' } };
+    const cloth = matte({ map: gingham, roughness: 0.92, sheen: 0.4, sheenRoughness: 0.6, sheenColor: new THREE.Color('#8fa6dd') }, woven), cuff = matte({ map: cuffCloth, roughness: 0.92 }, woven);
     const palm = clay(palmParts, { cell: 0.0088 }), finger = clay(fingerParts, { cell: 0.0062 });
     const forearm = new THREE.CylinderGeometry(0.046, 0.032, 0.34, 18).rotateX(Math.PI / 2).translate(0, 0, 0.17);
     const sleeve = new THREE.CylinderGeometry(0.098, 0.06, 2.6, 22, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.55);
@@ -166,7 +189,8 @@ export class Hands {
     });
   }
 
-  gloves(on) { this.skin.color.set(on ? '#ffc21f' : '#c78661'); }
+  gloves(on) { this.skin.color.set(on ? '#e8a313' : '#c39378');
+    this.skin.roughness = on ? 0.32 : 0.56; }
 
   // squeeze: 0 or 1 for each hand. away: 0 when hands are on the cow, 1 when out of the way.
   // camera: arms always run off the bottom corners of the picture, whatever its shape.
@@ -216,43 +240,99 @@ export class Yard {
     put(churn(false), -2.24, 0, -1.2, 1.1);
     put(churn(false), -2.06, 0, -0.74, 0.2);
 
-    const straw = canvasTexture(128, 128, (c) => {
-      c.fillStyle = '#d9a83f'; c.fillRect(0, 0, 128, 128);
-      const r = scatter(3);
-      for (let i = 0; i < 700; i++) {
-        c.strokeStyle = ['#f3cf6a', '#b98526', '#e9bd52', '#caa03a'][i % 4];
-        const x = r() * 128, y = r() * 128;
-        c.beginPath(); c.moveTo(x, y); c.lineTo(x + 8 + r() * 10, y + r() * 5 - 2.5); c.stroke();
+    // Bales: thousands of stalks, drawn as relief, with loose ends sticking out.
+    const stalks = (colours, dark, flower) => {
+      const size = 256, high = new Float32Array(size * size), which = new Uint8Array(size * size), r = scatter(3);
+      for (let k = 0; k < 2600; k++) {
+        let x = r() * size, y = r() * size;
+        const a = (r() - 0.5) * 0.9, long = 14 + r() * 34, up = r(), c = Math.floor(r() * colours.length);
+        for (let i = 0; i < long; i++) {
+          x += Math.cos(a); y += Math.sin(a);
+          const at = ((Math.floor(y) + size) % size) * size + ((Math.floor(x) + size) % size);
+          if (up > high[at]) { high[at] = up; which[at] = c; }
+        }
       }
-    });
-    const bale = (map) => {
-      const g = new THREE.Group();
-      g.add(mesh(new THREE.BoxGeometry(0.95, 0.42, 0.48, 1, 1, 1), matte({ map })));
-      for (const x of [-0.24, 0.24]) g.add(mesh(new THREE.BoxGeometry(0.02, 0.43, 0.49), matte({ color: '#1f3fb4' }), { at: [x, 0, 0] }));
+      const shades = colours.map(shade), low = shade(dark), petal = shade(flower || colours[0]), n = speckle(6);
+      return matte({ ...surface(size, (u, v, o) => {
+        const at = Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size));
+        o.c = blend(low, shades[which[at]], 0.12 + 0.88 * high[at]);
+        if (flower && n(u, v, 40) > 0.9) o.c = petal;
+        o.h = high[at] * 1.5; o.r = 0.85;
+      }, { depth: 1.6 }), userData: { rim: 0.05 } });
+    };
+    const loose = new THREE.BoxGeometry(1, 0.004, 0.006);
+    const bale = (material, colour) => {
+      const g = new THREE.Group(), r = scatter(11), o = new THREE.Object3D();
+      const box = new THREE.BoxGeometry(0.95, 0.42, 0.48, 14, 7, 8), p = box.attributes.position, q = V(0, 0, 0);
+      for (let i = 0; i < p.count; i++) {
+        q.fromBufferAttribute(p, i);
+        const pinch = Math.min(1, Math.min(Math.abs(q.x - 0.24), Math.abs(q.x + 0.24)) / 0.09);
+        const lump = 1 + Math.sin(q.x * 17 + q.y * 9) * Math.sin(q.z * 15 + q.x * 5) * 0.03 - (1 - pinch) ** 2 * 0.055;
+        const round = 1 - 0.09 * (Math.abs(q.y) / 0.21) ** 6 * (Math.abs(q.z) / 0.24) ** 6;
+        p.setXYZ(i, q.x * (1 + (lump - 1) * 0.4), q.y * lump * round, q.z * lump * round);
+      }
+      box.computeVertexNormals();
+      g.add(mesh(box, material));
+      for (const x of [-0.24, 0.24]) g.add(mesh(new THREE.BoxGeometry(0.012, 0.424, 0.484), matte({ color: '#1f3fb4', roughness: 0.7 }), { at: [x, 0, 0] }));
+      const ends = new THREE.InstancedMesh(loose, matte({ color: colour, roughness: 0.6 }), 130);
+      for (let i = 0; i < 130; i++) {
+        const face = r() < 0.5;
+        o.position.set((r() - 0.5) * 0.98, face ? 0.205 : (r() - 0.5) * 0.42, face ? (r() - 0.5) * 0.48 : 0.235 * (r() < 0.7 ? 1 : -1));
+        o.rotation.set((r() - 0.5) * 0.5, (r() - 0.5) * 2.6, (r() - 0.5) * 0.9);
+        o.scale.set(0.05 + r() * 0.1, 1, 1);
+        o.updateMatrix();
+        ends.setMatrixAt(i, o.matrix);
+      }
+      ends.castShadow = ends.receiveShadow = true;
+      g.add(ends);
       return g;
     };
-    put(bale(straw), 2.1, 0.21, -1.35, 0.25);
-    put(bale(straw), 2.95, 0.21, -1.15, -0.35);
-    put(bale(straw), 2.45, 0.63, -1.28, 0.05);
+    const straw = stalks(['#d9b25a', '#b98c3a', '#ecd189', '#c7a04c'], '#4d3411');
+    put(bale(straw, '#e0bd6b'), 2.1, 0.21, -1.35, 0.25);
+    put(bale(straw, '#e0bd6b'), 2.95, 0.21, -1.15, -0.35);
+    put(bale(straw, '#e0bd6b'), 2.45, 0.63, -1.28, 0.05);
 
     this.extra = {};
-    const radio = new THREE.Group();
-    radio.add(mesh(new THREE.BoxGeometry(0.34, 0.22, 0.13), matte({ color: '#d8432f', roughness: 0.45 })));
-    radio.add(mesh(new THREE.CylinderGeometry(0.073, 0.073, 0.02, 24), '#f7ead0', { at: [-0.075, -0.005, 0.066], turn: [Math.PI / 2, 0, 0] }));
-    radio.add(mesh(new THREE.BoxGeometry(0.11, 0.05, 0.02), '#f7ead0', { at: [0.085, 0.045, 0.064] }));
-    for (const x of [0.055, 0.115]) radio.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 12), '#26242b', { at: [x, -0.045, 0.07], turn: [Math.PI / 2, 0, 0] }));
-    radio.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.36, 6), steel, { at: [0.13, 0.27, 0], turn: [0, 0, -0.35] }));
-    this.extra.radio = put(radio, -2.06, 0.92, -0.74, 0.5);
-
-    const hay = canvasTexture(128, 128, (c) => {
-      c.fillStyle = '#6d9a35'; c.fillRect(0, 0, 128, 128);
-      const r = scatter(8);
-      for (let i = 0; i < 700; i++) {
-        c.fillStyle = i % 23 === 0 ? '#e58bc0' : ['#8fbf48', '#4f7f28', '#a8cf5c'][i % 3];
-        c.fillRect(r() * 128, r() * 128, i % 23 === 0 ? 5 : 9, i % 23 === 0 ? 5 : 2);
-      }
+    // The barn radio, on the nearest churn. It has always been there. Nobody knows who tunes it.
+    const radio = new THREE.Group(), box = new THREE.Group();
+    const bakelite = matte({ color: '#a8261b', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 }), ivory = matte({ color: '#e9dcb8', roughness: 0.35 });
+    const chrome = matte({ color: '#d5d9de', roughness: 0.15, metalness: 1 });
+    const outline = new THREE.Shape(), W = 0.155, H = 0.095, R = 0.055;
+    outline.moveTo(-W + R, -H);
+    outline.lineTo(W - R, -H); outline.quadraticCurveTo(W, -H, W, -H + R);
+    outline.lineTo(W, H - R); outline.quadraticCurveTo(W, H, W - R, H);
+    outline.lineTo(-W + R, H); outline.quadraticCurveTo(-W, H, -W, H - R);
+    outline.lineTo(-W, -H + R); outline.quadraticCurveTo(-W, -H, -W + R, -H);
+    box.add(mesh(new THREE.ExtrudeGeometry(outline, { depth: 0.076, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 5, curveSegments: 10 }).translate(0, 0, -0.038), bakelite));
+    box.add(mesh(new THREE.BoxGeometry(0.312, 0.004, 0.004), chrome, { at: [0, -0.083, 0.056], cast: false }));
+    box.add(mesh(new THREE.CylinderGeometry(0.073, 0.073, 0.02, 36), chrome, { at: [-0.075, -0.005, 0.058], turn: [Math.PI / 2, 0, 0] }));
+    this.cone = mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.012, 36), matte({ color: '#3a2a20', roughness: 0.9 }, {
+      vertex: { head: 'varying vec3 vMesh;', body: 'vMesh = position;' },
+      fragment: { head: 'varying vec3 vMesh;', body: 'vec2 m = fract(vMesh.xz * 130.) - .5; diffuseColor.rgb = mix(vec3(.45, .34, .18), vec3(.03, .02, .02), smoothstep(.34, .24, length(m)));' },
+    }), { at: [-0.075, -0.005, 0.066], turn: [Math.PI / 2, 0, 0] });
+    box.add(this.cone);
+    this.glass = matte({ color: '#fff1c4', roughness: 0.15, emissive: '#ffb648', emissiveIntensity: 0 });
+    box.add(mesh(new THREE.BoxGeometry(0.115, 0.052, 0.02), chrome, { at: [0.085, 0.045, 0.058] }));
+    box.add(mesh(new THREE.BoxGeometry(0.103, 0.04, 0.02), this.glass, { at: [0.085, 0.045, 0.061] }));
+    this.needle = mesh(new THREE.BoxGeometry(0.003, 0.036, 0.004), matte({ color: '#d02818' }), { at: [0.085, 0.045, 0.0725], cast: false });
+    box.add(this.needle);
+    this.knobs = [0.055, 0.115].map((x) => {
+      const k = mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.03, 18), ivory, { at: [x, -0.045, 0.068], turn: [Math.PI / 2, 0, 0] });
+      k.add(mesh(new THREE.BoxGeometry(0.003, 0.004, 0.014), dark, { at: [0, 0.016, 0.007], cast: false }));
+      box.add(k);
+      return k;
     });
-    this.extra.clover = put(bale(hay), 1.75, 0.21, -1.85, -0.2);
+    box.add(mesh(new THREE.TorusGeometry(0.09, 0.008, 8, 24, Math.PI), chrome, { at: [0, 0.1, 0], scale: [1.2, 0.6, 1] }));
+    this.aerial = mesh(new THREE.CylinderGeometry(0.0025, 0.004, 0.3, 8).translate(0, 0.15, 0), chrome, { at: [0.13, 0.1, -0.02], turn: [0, 0, -0.35] });
+    this.aerial.add(mesh(new THREE.SphereGeometry(0.008, 10, 8), chrome, { at: [0, 0.3, 0] }));
+    box.add(this.aerial);
+    radio.add(box);
+    this.box = box;
+    this.dial = put(radio, -2.06, 0.945, -0.74, 0.55);
+    this.dial.scale.setScalar(1.25);
+
+    const hay = stalks(['#6f9438', '#8fae4c', '#4d7426', '#a9bd66'], '#1d2f0d', '#cf74ad');
+    this.extra.clover = put(bale(hay, '#93b052'), 1.75, 0.21, -1.85, -0.2);
 
     const balm = new THREE.Group();
     balm.add(mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 26), '#7cc9a6', { at: [0, 0.035, 0] }));
@@ -267,10 +347,19 @@ export class Yard {
 
   show(owned) {
     for (const [id, thing] of Object.entries(this.extra)) thing.visible = owned.includes(id);
+    // The long aerial, bought at the shop, is a very long aerial.
+    this.aerial.scale.y = owned.includes('radio') ? 3.1 : 1;
   }
 
-  update(t, beat, playing) {
-    const r = this.extra.radio;
-    if (r.visible && playing) r.scale.y = 1 + Math.max(0, Math.sin((t / beat) * Math.PI * 2)) * 0.07;
+  // The set jumps about in time with the music, and the needle goes to the station.
+  update(t, beat, station) {
+    const on = station !== null, thump = on ? Math.max(0, Math.sin((t / beat) * Math.PI * 2)) ** 3 : 0;
+    this.box.scale.set(1 + thump * 0.012, 1 + thump * 0.04, 1);
+    this.box.rotation.z = on ? Math.sin((t / beat) * Math.PI) * 0.018 : 0;
+    this.cone.position.z = 0.066 + thump * 0.006;
+    this.aerial.rotation.z = -0.35 + Math.sin(t * 9) * thump * 0.03;
+    this.glass.emissiveIntensity = damp(this.glass.emissiveIntensity, on ? 1.1 : 0, 6, 1 / 60);
+    this.needle.position.x = damp(this.needle.position.x, 0.04 + (on ? (station + 0.5) / 8 : 0) * 0.09, 7, 1 / 60);
+    this.knobs[0].rotation.y = this.needle.position.x * 60;
   }
 }

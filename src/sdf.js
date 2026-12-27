@@ -9,31 +9,32 @@
 
 export function distanceTo(part, x, y, z) {
   if (part.ball) {
-    const [a, b, c] = part.ball;
-    return Math.hypot(x - a, y - b, z - c) - part.r;
+    const c = part.ball, dx = x - c[0], dy = y - c[1], dz = z - c[2];
+    return Math.sqrt(dx * dx + dy * dy + dz * dz) - part.r;
   }
   if (part.egg) {
-    const [a, b, c] = part.egg, [rx, ry, rz] = part.r;
-    const dx = x - a, dy = y - b, dz = z - c;
-    const k0 = Math.hypot(dx / rx, dy / ry, dz / rz);
-    const k1 = Math.hypot(dx / (rx * rx), dy / (ry * ry), dz / (rz * rz));
-    return k1 < 1e-6 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
+    const c = part.egg, r = part.r;
+    const px = (x - c[0]) / r[0], py = (y - c[1]) / r[1], pz = (z - c[2]) / r[2];
+    const qx = px / r[0], qy = py / r[1], qz = pz / r[2];
+    const k0 = Math.sqrt(px * px + py * py + pz * pz), k1 = Math.sqrt(qx * qx + qy * qy + qz * qz);
+    return k1 < 1e-6 ? -Math.min(r[0], r[1], r[2]) : (k0 * (k0 - 1)) / k1;
   }
-  const [ax, ay, az] = part.from, [bx, by, bz] = part.to;
-  const ux = bx - ax, uy = by - ay, uz = bz - az;
-  const wx = x - ax, wy = y - ay, wz = z - az;
+  const a = part.from, b = part.to;
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const wx = x - a[0], wy = y - a[1], wz = z - a[2];
   const t = Math.min(1, Math.max(0, (wx * ux + wy * uy + wz * uz) / (ux * ux + uy * uy + uz * uz)));
-  return Math.hypot(wx - ux * t, wy - uy * t, wz - uz * t) - (part.r[0] + (part.r[1] - part.r[0]) * t);
+  const dx = wx - ux * t, dy = wy - uy * t, dz = wz - uz * t;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz) - (part.r[0] + (part.r[1] - part.r[0]) * t);
 }
 
 // Returns the distance, and leaves the blended tint in `field.tint`.
 const field = { tint: 0 };
 function sample(parts, x, y, z) {
   let d = 1e9, tint = 0;
-  for (const part of parts) {
-    const e = distanceTo(part, x, y, z);
-    const k = part.k ?? 0.05;
-    const h = Math.min(1, Math.max(0, 0.5 + (0.5 * (d - e)) / k));
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i], e = distanceTo(part, x, y, z), k = part.k ?? 0.05;
+    if (e >= d + k) continue;
+    const h = Math.min(1, 0.5 + (0.5 * (d - e)) / k);
     d = d + (e - d) * h - k * h * (1 - h);
     tint += ((part.tint || 0) - tint) * h;
   }
@@ -65,10 +66,14 @@ export function sculpt(parts, { cell = 0.035, soft = 0.05 } = {}) {
   const [nx, ny, nz] = n;
   const at = (i, j, k) => i + nx * (j + ny * k);
   const grid = new Float32Array(nx * ny * nz);
-  for (let k = 0; k < nz; k++)
-    for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++)
-        grid[at(i, j, k)] = sample(parts, lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
+  // Look at the middle of each 4 x 4 x 4 block first. Only blocks near the surface need the detail.
+  const B = 4, reach = (B / 2) * Math.sqrt(3) * cell * 1.8 + 0.04;
+  for (let K = 0; K < nz; K += B) for (let J = 0; J < ny; J += B) for (let I = 0; I < nx; I += B) {
+    const mid = sample(parts, lo[0] + (I + 1.5) * cell, lo[1] + (J + 1.5) * cell, lo[2] + (K + 1.5) * cell), far = Math.abs(mid) > reach;
+    for (let k = K; k < Math.min(nz, K + B); k++) for (let j = J; j < Math.min(ny, J + B); j++) for (let i = I; i < Math.min(nx, I + B); i++) {
+      grid[at(i, j, k)] = far ? mid : sample(parts, lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
+    }
+  }
 
   const position = [], normal = [], tint = [], index = [];
   const vertexOf = new Int32Array(grid.length).fill(-1);

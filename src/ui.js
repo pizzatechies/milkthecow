@@ -122,6 +122,14 @@ export function note(text, x, y, kind = '') {
   n.addEventListener('animationend', () => n.remove());
 }
 
+// The radio's little sign: what is on, and where the needle is.
+export function tuner(now) {
+  $('stationName').textContent = now ? `${now.at} ${now.name}` : 'Radio off';
+  $('stationSong').textContent = now ? now.song : 'Just the birds';
+  $('stationSong').title = now ? now.does : '';
+  $('needle').style.left = `${now ? ((Number(now.at) - 86) / 23.5) * 100 : 0}%`;
+}
+
 const tags = {};
 export function tag(id, text, key, at) {
   let t = tags[id];

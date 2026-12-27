@@ -5,7 +5,7 @@ name: Android app
 on:
   workflow_dispatch:
   push:
-    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'art/**', 'icon.png', 'manifest.webmanifest', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'android/**', 'tools/*-android.*', '.github/workflows/android.yml']
+    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'art/**', 'audio/**', 'icon.png', 'manifest.webmanifest', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'android/**', 'tools/*-android.*', '.github/workflows/android.yml']
 
 permissions:
   contents: read
