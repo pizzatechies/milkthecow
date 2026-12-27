@@ -6,7 +6,12 @@ jobs:
   hunt:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { without: [asis, fivelooks, longlight, lod, twolooks], try: [1, 2, 3] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        without: [oldshader, v161, asis]
+        try: [1, 2, 3, 4, 5]
+        include: [{ without: asis, gpu: swangle_indirect }]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -16,4 +21,4 @@ jobs:
       - if: matrix.without == 'v161'
         run: git fetch -q --depth 1 origin 25cadf646c77781b9c6f100aed4dece400f49dc0 && git checkout -q FETCH_HEAD -- src
       - run: python3 tools/hunt/patch.py ${{ matrix.without }} && npm ci && npm run sync && cd android && ./gradlew -q assembleDebug
-      - run: bash tools/hunt/run.sh ${{ matrix.without }}
+      - run: bash tools/hunt/run.sh ${{ matrix.without }} ${{ matrix.gpu }}
