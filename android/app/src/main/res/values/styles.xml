@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Shows beside the camera on phones whose web engine cannot draw there. -->
+        <item name="android:windowBackground">@color/sky</item>
     </style>
 
 

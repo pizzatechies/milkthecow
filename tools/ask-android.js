@@ -30,19 +30,53 @@ const until = async (screen, limit) => {
   while (Date.now() - t < limit * 1000) { if (await ask('__game.screen') === screen) return `yes, after ${((Date.now() - t) / 1000).toFixed(1)}s`; await nap(0.5); }
   return 'NO';
 };
-const tap = async (id) => {
-  const [x, y] = await ask(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(), d = devicePixelRatio;
-    return [(r.x + r.width / 2) * d, (r.y + r.height / 2) * d]; })()`);
-  adb('shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y)));
-};
 const say = (k, v) => console.log(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
 
+// Where things are on the glass. The page can start below a strip beside the camera.
+const [, high] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
+const strip = high - await ask('innerHeight * devicePixelRatio');
+const spot = (find) => ask(`(() => { const r = document.querySelector('${find}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, d: devicePixelRatio }; })()`);
+const glass = ({ x, y, d }) => [String(Math.round(x * d)), String(Math.round(y * d + strip))];
+
+await ask(`(() => { window.__seen = []; const t0 = performance.now();
+  for (const k of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'contextmenu', 'click'])
+    addEventListener(k, (e) => __seen.push([k, e.target.id || e.target.className || e.target.nodeName, Math.round(performance.now() - t0), Math.round(e.timeStamp - t0)].join(' ')), { capture: true, passive: true }); })()`);
+const seen = () => ask('__seen.splice(0)');
+
+// Three ways to press a button, from a real touch to none at all, to show where one gets lost.
+async function press(find, screen) {
+  const at = await spot(find);
+  const ways = {
+    'a touch on the glass': () => adb('shell', 'input', 'tap', ...glass(at)),
+    'a touch given to the page': async () => {
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    },
+    'a click from code': () => ask(`document.querySelector('${find}').click()`),
+  };
+  for (const [name, act] of Object.entries(ways)) {
+    const t = Date.now();
+    await act();
+    const took = Date.now() - t, answer = await until(screen, 12);
+    say(`${find} by ${name}`, `${answer} (sent in ${took}ms) ${JSON.stringify(await seen())}`);
+    if (answer !== 'NO') return name === 'a touch on the glass';
+  }
+  return false;
+}
+
 say('page', await ask('({ size: [innerWidth, innerHeight, devicePixelRatio], shadows: __game.shadows, screen: __game.screen })'));
+say('strip beside the camera', strip);
 say('frames a second', await ask('new Promise((r) => { let k = 0; const t = performance.now(), f = () => { k++; const d = performance.now() - t; d > 5000 ? r(+(k / d * 1000).toFixed(2)) : requestAnimationFrame(f); }; f(); })'));
-await tap('start');
-const card = await until('card', 25);
-say('Start milking opens the day', card);
-if (card === 'NO') say('sound', await ask('(() => { const t = performance.now(); try { const c = new AudioContext(), made = performance.now() - t; const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); return { made, rate: c.sampleRate, state: c.state, length: b.length }; } catch (e) { return String(e); } })()'));
-else { await tap('go'); say('Let the cows in starts it', await until('play', 25)); }
-say('errors', errors.length ? errors : 'none');
-process.exit(card === 'NO' || errors.length ? 1 : 0);
+const opened = await press('#start', 'card');
+const started = await press('#go', 'play');
+let milked = false;
+for (let i = 0; i < 40 && await ask('__game.morning?.phase') !== 'milking'; i++) await nap(1);
+await seen();
+const pad = glass(await spot('.pad.left'));
+adb('shell', 'input', 'swipe', ...pad, ...pad, '4000');
+const litres = await ask('__game.morning.litres ?? __game.morning.pail');
+say('milk after one long squeeze', `${litres} ${JSON.stringify(await seen())}`);
+milked = litres > 0;
+const real = errors.filter((e) => !String(e).startsWith('Error injecting safe area CSS')); // the wrapper, before the page exists
+say('errors', real.length ? real : 'none');
+process.exit(opened && started && milked && !real.length ? 0 : 1);

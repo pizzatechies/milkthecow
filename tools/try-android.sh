@@ -45,4 +45,6 @@ adb shell am force-stop "$id"
 adb install -r "$debug"
 adb shell am start -W -n "$id/.MainActivity"
 sleep 30
-node tools/ask-android.js
+node tools/ask-android.js && ok=yes || ok=no
+snap 4-milking
+[ $ok = yes ]
