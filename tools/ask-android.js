@@ -76,7 +76,7 @@ let milked = false;
 for (let i = 0; i < 40 && await ask('__game.morning?.phase') !== 'milking'; i++) await nap(1);
 await seen();
 const pad = glass(await spot('.pad.left'));
-adb('shell', 'input', 'swipe', ...pad, ...pad, '4000');
+adb('shell', 'input', 'swipe', ...pad, ...pad, '15000');      // the simulated phone can take 5 s over one picture
 const litres = await ask('__game.morning.litres ?? __game.morning.pail');
 say('milk after one long squeeze', `${litres} ${JSON.stringify(await seen())}`);
 milked = litres > 0;
