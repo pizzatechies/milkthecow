@@ -16,6 +16,9 @@ const VOICES = {
   doris: ['moo3', 'moo1'], morag: ['moo1', 'moo3'], duchess: ['moo4', 'moo8'],
 };
 
+// Ten real squirts into a real pail, one after another in squirts.wav, this many seconds apart.
+const SQUIRTS = 10, APART = 0.6;
+
 const wrap = (f) => function (...a) { if (this.ctx && !this.muted) f.apply(this, a); };
 
 export class Sound {
@@ -24,7 +27,8 @@ export class Sound {
     this.muted = false;
     this.clips = {};
     this.radio = new Radio(this);
-    this.files = Object.keys(CALLS).map(async (name) => {
+    this.jets = [];
+    this.files = [...Object.keys(CALLS), 'squirts'].map(async (name) => {
       const got = await fetch(new URL(`../audio/${name}.wav`, import.meta.url));
       if (!got.ok) throw new Error(`${name}: ${got.status}`);
       return [name, await got.arrayBuffer()];
@@ -135,14 +139,45 @@ export class Sound {
 }
 
 const sounds = {
-  squirt(fill, hand, away) {
-    this.noise({ dur: 0.3, from: 3200, to: 1900, q: 0.8, gain: 0.09, attack: 0.02 });
-    if (away) return;
-    const bare = Math.max(0, 1 - fill * 3.2), deep = Math.min(1, fill * 2.4);
-    const base = hand ? 1320 : 1170;
-    if (bare > 0) [1, 2.31, 3.87, 5.2].forEach((m, i) => this.tone({ at: 0.06, dur: 0.24 - i * 0.03, from: base * m, gain: 0.05 * bare / (i + 1) }));
-    this.noise({ at: 0.05, dur: 0.32, type: 'lowpass', from: 1500 - fill * 500, to: 520, q: 1.4, gain: 0.17 * deep, attack: 0.05 });
+  // Milk going into the pail. Each squirt is a real one. While the bottom is bare the metal rings with it,
+  // and as the milk rises so does the note, like a bottle under a tap, until it is deep enough to bubble.
+  squirt(fill, hand, away, share = 1) {
+    const c = this.ctx, buffer = this.clips.squirts, t = c.currentTime + 0.03;
+    if (!buffer) { this.noise({ dur: 0.3, from: 3200, to: 1900, q: 0.8, gain: 0.2, attack: 0.02 }); return; }
+    const s = c.createBufferSource(), jet = c.createGain(), side = c.createStereoPanner?.() ?? c.createGain();
+    // Never the same squirt twice running.
+    this.squirted = ((this.squirted ?? 0) + 1 + Math.floor(Math.random() * (SQUIRTS - 1))) % SQUIRTS;
+    s.buffer = buffer;
+    s.playbackRate.value = 0.96 + Math.random() * 0.08;
+    if (side.pan) side.pan.value = hand ? 0.22 : -0.22;
+    s.connect(jet);
+    side.connect(this.out);
+    if (share < 0.9) jet.gain.setTargetAtTime(0, t + share * 0.34, 0.035);      // half a teatful is half a squirt
+    s.start(t, this.squirted * APART, APART - 0.02);
+    this.jets[hand] = jet;
+    const filter = (type, freq, q, gain = 0) => {
+      const f = c.createBiquadFilter();
+      f.type = type; f.frequency.value = freq; f.Q.value = q; f.gain.value = gain;
+      return f;
+    };
+    const to = (level, ...chain) => {
+      const g = c.createGain();
+      g.gain.value = level;
+      [...chain, g, side].reduce((a, b) => a.connect(b), jet);
+    };
+    if (away) { to(0.4, filter('highpass', 1500, 0.7)); return; }       // on to the grass, or into the cat
+    const note = 330 * 4.6 ** fill;
+    to(0.8, filter('peaking', 440, 1, -9), filter('peaking', note, 4.5, 20), filter('lowpass', 9500 - 5500 * fill, 0.5));
+    const bare = Math.max(0, 1 - fill * 4.5);
+    if (bare) [1, 2.31, 3.87, 5.2].forEach((m, i) => to((9 * bare) / (1 + i * 0.4), filter('bandpass', (hand ? 1320 : 1170) * m, 90)));
+    const deep = Math.min(1, Math.max(0, fill * 2.2 - 0.3));
+    for (let i = 0; i < deep * 5; i++) {
+      const f = 420 + Math.random() * 900;
+      this.tone({ at: 0.08 + Math.random() * 0.36, dur: 0.05 + Math.random() * 0.04, from: f, to: f * 1.5, gain: 0.05 * deep, attack: 0.004, out: side });
+    }
   },
+  // She was let go before the teat was empty.
+  stem(hand) { this.jets[hand]?.gain.setTargetAtTime(0, this.ctx.currentTime + 0.03, 0.035); },
   ready(hand) { this.tone({ dur: 0.09, type: 'triangle', from: hand ? 784 : 659, gain: 0.045 }); },
   rushed() { this.noise({ dur: 0.14, from: 700, to: 380, q: 2.4, gain: 0.16 }); },
   hoof(gain = 0.13) { this.noise({ dur: 0.08, from: 420, to: 170, q: 2.4, gain, attack: 0.002 }); },

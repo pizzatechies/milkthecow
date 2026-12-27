@@ -32,7 +32,7 @@ Each cow refills at her own pace, and a contented cow gives more. A week is seve
   (Fast, Balanced, Full). The game picks one to suit the device; players can change it on the pause screen.
 - `src/radio.js` is the barn radio. Eight stations play music written and performed by code. The ninth, Human FM, plays six
   recorded songs (`audio/songs/`), one for each cow, close to the pace she likes to be milked at.
-- `src/audio.js` makes the other sounds. The moos are recordings of real cows, in `audio/`. `src/ui.js` is the signs and screens. `src/main.js` ties it together.
+- `src/audio.js` makes the other sounds. The moos are recordings of real cows, and the milk going into the pail is a real pail, in `audio/`. `src/ui.js` is the signs and screens. `src/main.js` ties it together.
 
 Progress is saved in the browser's local storage.
 
@@ -117,7 +117,8 @@ It has been rigged, reshaped, thinned and repainted. The licence asks for this c
 here and on the pause screen.
 
 The recordings in `audio/` are public domain (CC0), from Freesound: 233127, 233128, 233129, 233130, 233133, 233134, 233138 and
-233141 by JarredGibb, and 700378, 700379 and 700380 by manofham. They have been trimmed and cleaned.
+233141 by JarredGibb, 700378, 700379 and 700380 by manofham, and 576555 by soupods (a cow in Santa Catarina, Brazil, milked by hand into a pail).
+They have been trimmed and cleaned.
 
 The songs in `audio/songs/` have original words and were sung and played by ACE-Step 1.5, whose code and weights are under the
 MIT licence and whose makers allow its music to be used commercially. Please say they were made by AI wherever they are used.

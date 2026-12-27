@@ -140,6 +140,7 @@ export class Radio {
     this.clear = false;     // a long aerial takes the static away
     this.song = 0;
     this.cow = null;        // who is being milked
+    this.soft = false;      // turned down, so that the milk can be heard going into the pail
     this.left = {};         // how far each record had got when it was taken off
   }
 
@@ -162,6 +163,8 @@ export class Radio {
     const record = this.deck && STATIONS[this.station]?.records?.[this.song];
     return record ? 60 / (record.bpm * this.deck.rate) : this.beat;
   }
+
+  get volume() { return 0.42 * STATIONS[this.station].level * (this.soft ? 0.6 : 1); }
 
   // Build the set: a small speaker in a wooden box, and whatever the weather is doing to the signal.
   plug(turned = false) {
@@ -192,7 +195,8 @@ export class Radio {
     this.hiss.gain.setTargetAtTime(on && !this.clear ? 0.006 : 0, t, 0.05);
     if (turned) this.between();
     if (!on) return;
-    this.level.gain.setTargetAtTime(0.42 * STATIONS[this.station].level, t + 0.4, 0.05);
+    this.wasSoft = this.soft;
+    this.level.gain.setTargetAtTime(this.volume, t + 0.4, 0.05);
     this.bus = c.createGain();
     this.bus.gain.setValueAtTime(0, t);
     this.bus.gain.linearRampToValueAtTime(1, t + (turned ? 0.75 : 0.3));
@@ -213,6 +217,10 @@ export class Radio {
   tick() {
     const c = this.sound.ctx;
     if (!this.bus) { if (this.station !== null && this.sound.ctx) this.plug(); return; }
+    if (this.soft !== this.wasSoft) {
+      this.wasSoft = this.soft;
+      this.level.gain.setTargetAtTime(this.volume, c.currentTime, 0.4);
+    }
     const st = STATIONS[this.station], s = this.beat / st.steps;
     if (st.records) { this.spin(st); return; }
     if (this.next < c.currentTime - 0.4) this.next = c.currentTime + 0.05;

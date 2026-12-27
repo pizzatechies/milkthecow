@@ -120,3 +120,14 @@ test('off is silent, and turning the dial changes the station and starts its fir
   radio.tune(null);
   assert.equal(radio.now, null);
 });
+
+test('the radio is turned down while a cow is milked, so the pail can be heard', () => {
+  STATIONS.forEach((station, i) => {
+    const radio = new Radio(fakeSound());
+    radio.tune(i);
+    const loud = radio.volume;
+    radio.soft = true;
+    radio.tick();
+    assert.ok(radio.volume < loud * 0.7 && radio.volume > loud * 0.4, station.name);
+  });
+});

@@ -495,9 +495,9 @@ function press(hand) {
   if (t.held) return;
   const fill = t.fill;
   morning.press(hand);
-  if (fill > 0.12) sound.squirt(clamp(morning.pail / 9), hand, morning.pailAway);
+  if (fill > 0.12) sound.squirt(clamp(morning.pail / 9), hand, morning.pailAway, fill);
 }
-const release = (hand) => morning?.release(hand);
+const release = (hand) => { if (morning?.teats[hand].held) sound.stem(hand); morning?.release(hand); };
 const letGo = () => { release(0); release(1); pointers.clear(); };
 const pullPail = () => { if (screen === 'play') morning.pullPail(); };
 const help = (target) => { if (screen === 'play') morning.help(target); };
@@ -708,6 +708,7 @@ function update(dt) {
   const busy = m && (playing || screen === 'paused') && (m.phase === 'arriving' || m.phase === 'milking');
   sound.radio.beat = busy ? m.beat : 0.6;
   sound.radio.cow = busy ? m.cow.id : null;
+  sound.radio.soft = !!busy && m.phase === 'milking';
   sound.radio.clear = save.owned.includes('radio');
   sound.tick();
   if (sign > 0 && (sign -= dt) <= 0) sign = 0;
