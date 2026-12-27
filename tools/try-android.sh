@@ -26,6 +26,8 @@ sleep 10
 
 snap() { adb exec-out screencap -p > "shots/$1.png"; }
 adb install "$apk"
+# Android's one-time "Viewing full screen" notice would swallow the taps below.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n "$id/.MainActivity"
 sleep 40; snap 1-title

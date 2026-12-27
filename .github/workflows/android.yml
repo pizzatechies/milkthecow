@@ -1,0 +1,36 @@
+# Builds the Android app, then plays the first cow in a simulated phone.
+# Finished files are under "Artifacts" at the bottom of each run.
+name: Android app
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'android/**', 'tools/try-android.sh', '.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm test && npm run apk
+      - run: mkdir out && cp android/app/build/outputs/apk/release/app-release.apk out/milk-the-cow.apk
+      - uses: actions/upload-artifact@v6
+        with: { name: apk, path: out/milk-the-cow.apk, if-no-files-found: error }
+      - name: Run it in a simulated Android phone
+        timeout-minutes: 15
+        run: bash tools/try-android.sh out/milk-the-cow.apk
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: android-screenshots, path: shots }
