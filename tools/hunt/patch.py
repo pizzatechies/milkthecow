@@ -13,6 +13,12 @@ V = {
   'checkshaders': [(M, "= !!window.__manual;", "= true;")],
   'noglue': [(K, "export function glue(root, loose = []) {", "export function glue(root, loose = []) { return root;")],
 }
+V['oldshader'] = V['fivelooks'] + V['longlight']
+V['neither'] = V['oldshader'] + V['nocost']
+MARK = "  if ((window.__n = (window.__n || 0) + 1) < 6 || __n % 10 === 0) console.log('MARK picture ' + __n + ' ' + canvas.width);"
+if sys.argv[1] == 'v161':
+    edit(M, "  update(Math.min(real, 1 / 20));\n  draw();", "  update(Math.min(real, 1 / 20));\n  draw();\n" + MARK)
+    sys.exit()
 for e in V[sys.argv[1]]: edit(*e)
 edit(M, "  frame = 0;\n  draw();\n  for (const o of hidden)", "  frame = 0;\n  console.log('MARK warm: everything');\n  draw();\n  console.log('MARK warm: drawn');\n  for (const o of hidden)")
 edit(M, "  setLevel(save.look ?? 0);\n  warm();\n  let took = cost();", "  console.log('MARK fit');\n  setLevel(save.look ?? 0);\n  console.log('MARK level set');\n  warm();\n  console.log('MARK warm');\n  let took = cost();\n  console.log('MARK cost ' + took);")
