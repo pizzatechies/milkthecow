@@ -1,7 +1,7 @@
 // Things within arm's reach: the pail, your hands, the churns, and what you buy at the shop.
 import * as THREE from 'three';
 import { STATIONS } from './radio.js';
-import { matte, mesh, clay, canvasTexture, damp, lerp, clamp, ease, scatter, V, NOISE, surface, speckle, shade, blend } from './kit.js';
+import { matte, mesh, clay, canvasTexture, damp, lerp, clamp, ease, glue, scatter, V, NOISE, surface, speckle, shade, blend } from './kit.js';
 
 export const PAIL_HOME = V(-0.345, 0, 0.215);
 const CHURN = V(-1.72, 0, -0.95);
@@ -237,9 +237,11 @@ export class Yard {
     this.root = new THREE.Group();
     scene.add(this.root);
     const put = (o, x, y, z, turn = 0) => { o.position.set(x, y, z); o.rotation.y = turn; this.root.add(o); return o; };
-    put(churn(true), CHURN.x, 0, CHURN.z, 0.4);
-    put(churn(false), -2.24, 0, -1.2, 1.1);
-    put(churn(false), -2.06, 0, -0.74, 0.2);
+    const still = put(new THREE.Group(), 0, 0, 0);
+    const stand = (o, x, y, z, turn) => still.add(put(o, x, y, z, turn));
+    stand(churn(true), CHURN.x, 0, CHURN.z, 0.4);
+    stand(churn(false), -2.24, 0, -1.2, 1.1);
+    stand(churn(false), -2.06, 0, -0.74, 0.2);
 
     // Bales: thousands of stalks, drawn as relief, with loose ends sticking out.
     const stalks = (colours, dark, flower) => {
@@ -261,7 +263,7 @@ export class Yard {
         o.h = high[at] * 1.5; o.r = 0.85;
       }, { depth: 1.6 }), userData: { rim: 0.05 } });
     };
-    const loose = new THREE.BoxGeometry(1, 0.004, 0.006);
+    const loose = new THREE.BoxGeometry(1, 0.004, 0.006), twine = matte({ color: '#1f3fb4', roughness: 0.7 });
     const bale = (material, colour) => {
       const g = new THREE.Group(), r = scatter(11), o = new THREE.Object3D();
       const box = new THREE.BoxGeometry(0.95, 0.42, 0.48, 14, 7, 8), p = box.attributes.position, q = V(0, 0, 0);
@@ -274,7 +276,7 @@ export class Yard {
       }
       box.computeVertexNormals();
       g.add(mesh(box, material));
-      for (const x of [-0.24, 0.24]) g.add(mesh(new THREE.BoxGeometry(0.012, 0.424, 0.484), matte({ color: '#1f3fb4', roughness: 0.7 }), { at: [x, 0, 0] }));
+      for (const x of [-0.24, 0.24]) g.add(mesh(new THREE.BoxGeometry(0.012, 0.424, 0.484), twine, { at: [x, 0, 0] }));
       const ends = new THREE.InstancedMesh(loose, matte({ color: colour, roughness: 0.6 }), 130);
       for (let i = 0; i < 130; i++) {
         const face = r() < 0.5;
@@ -289,9 +291,10 @@ export class Yard {
       return g;
     };
     const straw = stalks(['#d9b25a', '#b98c3a', '#ecd189', '#c7a04c'], '#4d3411');
-    put(bale(straw, '#e0bd6b'), 2.1, 0.21, -1.35, 0.25);
-    put(bale(straw, '#e0bd6b'), 2.95, 0.21, -1.15, -0.35);
-    put(bale(straw, '#e0bd6b'), 2.45, 0.63, -1.28, 0.05);
+    stand(bale(straw, '#e0bd6b'), 2.1, 0.21, -1.35, 0.25);
+    stand(bale(straw, '#e0bd6b'), 2.95, 0.21, -1.15, -0.35);
+    stand(bale(straw, '#e0bd6b'), 2.45, 0.63, -1.28, 0.05);
+    glue(still);
 
     this.extra = {};
     // The barn radio, on the nearest churn. It has always been there. Nobody knows who tunes it.
@@ -327,6 +330,7 @@ export class Yard {
     this.aerial = mesh(new THREE.CylinderGeometry(0.0025, 0.004, 0.3, 8).translate(0, 0.15, 0), chrome, { at: [0.13, 0.1, -0.02], turn: [0, 0, -0.35] });
     this.aerial.add(mesh(new THREE.SphereGeometry(0.008, 10, 8), chrome, { at: [0, 0.3, 0] }));
     box.add(this.aerial);
+    glue(box, [this.cone, this.needle, this.aerial, ...this.knobs]);
     radio.add(box);
     this.box = box;
     this.dial = put(radio, -2.06, 0.945, -0.74, 0.55);

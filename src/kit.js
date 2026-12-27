@@ -63,6 +63,32 @@ export function setPlain(scene, plain) {
 //   fragment.rough changes roughnessFactor
 //   fragment.bump  sets `rise`, a height in metres, which the light then picks out
 //   fragment.glow  adds light at the end (outgoingLight)
+// The plain picture looks each dot's shadow up once in place of five times, and works its shine out the short way,
+// as most games for phones do. Things that mirror the sky still get the long sum.
+const SHADOWS = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+[\s\S]*?\) \* 0\.2;/, (long) => `
+  #ifdef PLAIN
+    shadow = texture(shadowMap, shadowCoord.xyz);
+  #else
+    ${long}
+  #endif`);
+const LIGHTS = `${THREE.ShaderChunk.lights_physical_pars_fragment}
+  #if defined(PLAIN) && !defined(USE_ENVMAP) && !defined(USE_CLEARCOAT) && !defined(USE_SHEEN)
+    void shortDirect(const in IncidentLight light, const in vec3 at, const in vec3 n, const in vec3 eye, const in vec3 coat, const in PhysicalMaterial m, inout ReflectedLight lit) {
+      vec3 power = saturate(dot(n, light.direction)) * light.color, h = normalize(light.direction + eye);
+      float nh = saturate(dot(n, h)), lh = saturate(dot(light.direction, h)), a = m.roughness * m.roughness, a2 = a * a, d = nh * nh * (a2 - 1.) + 1.;
+      lit.directSpecular += power * m.specularColor * (a2 * RECIPROCAL_PI / (max(.1, lh * lh) * (m.roughness + .5) * d * d * 4.));
+      lit.directDiffuse += power * BRDF_Lambert(m.diffuseContribution);
+    }
+    void shortDiffuse(const in vec3 power, const in vec3 at, const in vec3 n, const in vec3 eye, const in vec3 coat, const in PhysicalMaterial m, inout ReflectedLight lit) {
+      lit.indirectDiffuse += power * BRDF_Lambert(m.diffuseContribution);
+    }
+    #undef RE_Direct
+    #undef RE_IndirectDiffuse
+    #undef RE_IndirectSpecular
+    #define RE_Direct shortDirect
+    #define RE_IndirectDiffuse shortDiffuse
+  #endif`;
+
 export function matte(options = {}, { vertex = {}, fragment = {}, uniforms = {} } = {}) {
   const Kind = 'clearcoat' in options || 'sheen' in options ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const material = new Kind({ roughness: 0.82, metalness: 0, ...options });
@@ -85,6 +111,8 @@ export function matte(options = {}, { vertex = {}, fragment = {}, uniforms = {} 
           return normalize(abs(det) * n - sign(det) * (dFdx(rise) * a + dFdy(rise) * b));
         }
         ${fragment.head || ''}`)
+      .replace('#include <shadowmap_pars_fragment>', () => SHADOWS)
+      .replace('#include <lights_physical_pars_fragment>', () => LIGHTS)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${fragment.body || ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fragment.rough || ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fragment.bump ? `#ifndef PLAIN\n{ float rise = 0.; ${fragment.bump}\n normal = raise(normal, rise); }\n#endif` : ''}`)
@@ -110,6 +138,46 @@ export function mesh(geometry, material, { at, turn, scale, cast = true, receive
   m.castShadow = cast;
   m.receiveShadow = receive;
   return m;
+}
+
+// Glues together the parts of a thing that never move against each other, one mesh for each material, so that a
+// phone has a few jobs to do in place of dozens. Whatever does move goes in `loose`.
+export function glue(root, loose = []) {
+  root.updateMatrixWorld(true);
+  const home = root.matrixWorld.clone().invert(), lots = new Map(), at = new THREE.Matrix4(), tilt = new THREE.Matrix3(), v = new THREE.Vector3();
+  const gather = (o) => {
+    if (loose.includes(o)) return;
+    for (const child of [...o.children]) gather(child);
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || o === root) return;
+    const key = [o.material.uuid, o.castShadow, o.receiveShadow].join();
+    if (!lots.has(key)) lots.set(key, []);
+    lots.get(key).push(o);
+  };
+  gather(root);
+  for (const lot of lots.values()) {
+    if (lot.length < 2) continue;
+    const position = [], normal = [], uv = [], index = [];
+    for (const { geometry: g, matrixWorld } of lot) {
+      const first = position.length / 3, p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv;
+      at.multiplyMatrices(home, matrixWorld);
+      tilt.getNormalMatrix(at);
+      for (let i = 0; i < p.count; i++) {
+        position.push(...v.fromBufferAttribute(p, i).applyMatrix4(at));
+        normal.push(...v.fromBufferAttribute(n, i).applyMatrix3(tilt).normalize());
+        uv.push(t ? t.getX(i) : 0, t ? t.getY(i) : 0);
+      }
+      for (let i = 0; i < (g.index?.count ?? p.count); i++) index.push(first + (g.index ? g.index.getX(i) : i));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    const [{ material, castShadow, receiveShadow }] = lot;
+    root.add(mesh(g, material, { cast: castShadow, receive: receiveShadow }));
+    for (const o of lot) { o.removeFromParent(); o.geometry.dispose(); }
+  }
+  return root;
 }
 
 export function clay(parts, options) {

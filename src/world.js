@@ -1,6 +1,6 @@
 // The farm around the cow: sky, hills, meadow, barn, and the lane the milk truck comes down.
 import * as THREE from 'three';
-import { matte, mesh, clay, canvasTexture, scatter, lerp, clamp, ease, rimColour, air, AIR, NOISE, surface, speckle, shade, blend, V, craft } from './kit.js';
+import { matte, mesh, glue, clay, canvasTexture, scatter, lerp, clamp, ease, rimColour, air, AIR, NOISE, surface, speckle, shade, blend, V, craft } from './kit.js';
 import { Sun } from './sun.js';
 
 const smooth = (a, b, x) => ease(clamp((x - a) / (b - a)));
@@ -86,6 +86,7 @@ export class World {
     this.renderer = renderer;
     this.fine = fine;
     this.time = { value: 0 };
+    this.skies = [];
     this.thick = [];         // things drawn in bulk, which a slower phone can have fewer of
     this.addSky();
     this.addLights();
@@ -104,6 +105,7 @@ export class World {
 
   // How much of everything to draw. See LEVELS in look.js.
   setLevel(level) {
+    if (this.sky !== level.sky) { this.sky = level.sky; this.catchSky(level.sky); }
     for (const { mesh: m, all, by } of this.thick) m.count = Math.max(1, Math.round(all * level[by]));
     const { shadow } = this.sun;
     shadow.reach[1] = level.reach;
@@ -134,11 +136,18 @@ export class World {
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
   }
 
-  catchSky() {
-    const old = this.caught;
-    this.caught = this.pmrem.fromScene(this.above, 0.02, 1, 400);
-    this.light();
-    old?.dispose();
+  // Photographs the sky at every hour this picture wants, for lighting things. One photograph can hold a phone up for
+  // long enough to miss a beat, so they are all taken before play.
+  catchSky({ size, at }) {
+    for (const { shot } of this.skies) shot.dispose();
+    this.skies = [];
+    const now = this.dawn;
+    for (const t of at) {
+      this.setDawn(t);
+      this.skies.push({ t, shot: this.pmrem.fromScene(this.above, 0.02, 1, 400, { size }) });
+    }
+    this.caught = null;
+    this.setDawn(now);
   }
 
   addLights() {
@@ -159,7 +168,7 @@ export class World {
   // Light from the sky: all of it, properly, or in the plain picture just an average, with the true
   // reflection kept for what is shiny.
   light() {
-    const sky = this.caught.texture, { plain } = craft;
+    const sky = this.caught?.texture ?? null, { plain } = craft;
     this.scene.environment = plain ? null : sky;
     this.dome.visible = plain;
     this.scene.traverse(({ material: m }) => {
@@ -330,7 +339,7 @@ export class World {
 
     barn.position.set(-9.4, 0.1, -14);
     barn.rotation.y = 0.5;
-    this.scene.add(barn);
+    this.scene.add(glue(barn));
   }
 
   addTrees() {
@@ -466,7 +475,7 @@ export class World {
         fence.add(mesh(new THREE.BoxGeometry(1.98, 0.12, 0.05), wood, { at: [x + 0.95, y + (r() - 0.5) * 0.03, -2.27], turn: [0, 0, (r() - 0.5) * 0.025] }));
       }
     }
-    this.scene.add(fence);
+    this.scene.add(glue(fence));
   }
 
   addGrass(count) {
@@ -621,6 +630,7 @@ export class World {
       this.wheels.push(w);
     }
     for (const z of [0.24, -0.24]) truck.add(mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshBasicMaterial({ color: '#fff6c8' }), { at: [2.14, 0.8, z], cast: false }));
+    glue(truck, this.wheels);
     truck.scale.setScalar(1.15);
     this.truck = truck;
     this.scene.add(truck);
@@ -656,7 +666,10 @@ export class World {
     this.scene.environmentIntensity = lerp(0.95, 0.85, t);
     this.dome.color.copy(this.top.value).lerp(air.airHaze.value, 0.62);
     this.dome.intensity = Math.PI * this.scene.environmentIntensity;
-    if (this.dawn === undefined || Math.abs(t - this.dawn) > 0.07) { this.dawn = t; this.catchSky(); }
+    this.dawn = t;
+    if (!this.skies.length) return;
+    const { shot } = this.skies.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+    if (shot !== this.caught) { this.caught = shot; this.light(); }
   }
 
   update(dt) { this.time.value += dt; }

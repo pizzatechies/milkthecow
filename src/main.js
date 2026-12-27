@@ -20,7 +20,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // --- What is remembered between visits ---
 
 const KEY = 'milkthecow.v1';
-const blank = () => ({ day: 0, coins: 0, owned: [], caps: [], litres: 0, seen: {}, muted: false, station: 0, dial: 9, look: null });
+const blank = () => ({ day: 0, coins: 0, owned: [], caps: [], litres: 0, seen: {}, muted: false, station: 0, dial: 9, song: 0, look: null, fit: null });
 let save = blank();
 try {
   const old = JSON.parse(localStorage.getItem(KEY));
@@ -42,6 +42,7 @@ try {
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.info.autoReset = false;
+renderer.debug.checkShaderErrors = !!window.__manual;      // asking after each shader makes a phone wait for it; playtests still do
 renderer.shadowMap.enabled = true;
 
 // In Apple's iPhone simulator, soft shadow maps came out as shade everywhere. So before building
@@ -81,12 +82,13 @@ const chip = (() => {
   return String(more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
 })();
 const drawnByHand = /swiftshader|llvmpipe|software|emulat|paravirtual/i.test(chip);
-let level = save.look ?? (drawnByHand ? 0 : touch ? 1 : 2);
+let level = 0;
 let sharpness = 1;
 const sound = new Sound();
 sound.muted = save.muted;
 
-sound.radio.station = save.station;
+sound.radio.record = save.song;
+sound.radio.tune(save.station);
 
 let world, pail, hands, yard, milk, cat, flies;
 const herd = new Map();
@@ -99,6 +101,7 @@ const cowFor = (id) => {
     cow.setFur(LEVELS[level].fur);
     cow.root.visible = false;
     scene.add(cow.root);
+    shade(cow.root);
     world.light();
     herd.set(id, cow);
   }
@@ -155,6 +158,17 @@ function moveCamera(dt) {
   camera.updateMatrixWorld(true);
 }
 
+// In the plain picture, things too small to throw a shadow you would notice do not.
+function shade(root = scene) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.userData.casts ??= o.castShadow;
+    if (!o.userData.casts) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    o.castShadow = LEVELS[level].post || o.isInstancedMesh || o.isSkinnedMesh || o.geometry.boundingSphere.radius * o.getWorldScale(spot).x > 0.1;
+  });
+}
+
 function setLevel(n) {
   level = clamp(n, 0, LEVELS.length - 1);
   const wanted = LEVELS[level];
@@ -167,10 +181,11 @@ function setLevel(n) {
   }
   setPlain(scene, !wanted.post);
   world.setLevel(wanted);
-  world.sun.shadow.autoUpdate = wanted.post;
   for (const cow of herd.values()) cow.setFur(wanted.fur);
+  shade();
   sharpness = Math.min(devicePixelRatio || 1, wanted.sharp);
-  slowFrames = 0;
+  since = 0;
+  tried = null;
   resize();
   $('looks').textContent = `Graphics: ${wanted.name}`;
 }
@@ -217,6 +232,8 @@ function toCard() {
   plan = dayPlan(save.day);
   ui.dayCard(plan);
   go('card');
+  // Get today's cows ready behind the card.
+  setTimeout(() => { plan.cows.forEach(cowFor); dressed().then(() => { if (screen === 'card') warm(); }); }, 60);
 }
 
 function startDay() {
@@ -314,7 +331,10 @@ function tune(by) {
   sign = 4;
   ui.tuner(sound.radio.now);
 }
-sound.radio.turned = () => ui.tuner(sound.radio.now);
+sound.radio.turned = () => {
+  ui.tuner(sound.radio.now);
+  if (save.song !== sound.radio.record) { save.song = sound.radio.record; keep(); }      // Human FM carries on from here next time
+};
 ui.tuner(sound.radio.now);
 
 // --- The first morning, learned by doing ---
@@ -595,13 +615,13 @@ const on = (id, f) => {
   });
 };
 on('start', () => toCard());
-on('fresh', () => { const { muted, seen, station, look: chosen } = save; save = { ...blank(), muted, seen, station, look: chosen }; keep(); toCard(); });
+on('fresh', () => { const { muted, seen, station, song, look: chosen, fit: found } = save; save = { ...blank(), muted, seen, station, song, look: chosen, fit: found }; keep(); toCard(); });
 on('go', startDay);
 on('next', nextDay);
 on('onward', toCard);
 on('resume', () => pause(false));
 on('quit', startDay);
-on('looks', () => { setLevel((level + 1) % LEVELS.length); save.look = level; keep(); });
+on('looks', () => { setLevel((level + 1) % LEVELS.length); save.look = level; warm(); remember(); });
 on('radioUp', () => tune(1));
 on('radioDown', () => tune(-1));
 $('radio').addEventListener('click', () => { sound.start(); tune(1); $('radio').blur(); });
@@ -698,10 +718,9 @@ function stride(cow, x, dt) {
 function update(dt) {
   clockTime += dt;
   const m = morning, playing = screen === 'play' && m;
-  // The radio changes to her rhythm as she walks up, in time to be some use.
+  // Radio played by code changes to her rhythm as she walks up, in time to be some use. Records play as they are.
   const busy = m && (playing || screen === 'paused') && (m.phase === 'arriving' || m.phase === 'milking');
   sound.radio.beat = busy ? m.beat : 0.6;
-  sound.radio.cow = busy ? m.cow.id : null;
   sound.radio.soft = !!busy && m.phase === 'milking';
   sound.radio.clear = save.owned.includes('radio');
   sound.tick();
@@ -743,29 +762,102 @@ function update(dt) {
 let frame = 0;
 const draw = () => {
   renderer.info.reset();
-  world.sun.shadow.needsUpdate = frame++ % 2 === 0;   // the plain picture redraws its shadows every other time
+  world.sun.shadow.needsUpdate = frame++ % LEVELS[level].still === 0;
   look.focus = damp(look.focus, eye.from.distanceTo(eye.at) + (view === 'yard' ? 1 : 0), 4, 1 / 60);
   look.draw();
 };
 
-// If the machine is struggling, soften the picture rather than drop the beat.
-let slowFrames = 0, then = 0;
+// Draws everything there is once, hidden things too, while nobody is watching. Building shaders and handing over
+// pictures takes a phone long enough to notice, so it must not happen as a cow walks in.
+function warm() {
+  const hidden = [], loose = [];
+  scene.traverse((o) => {
+    if (o.isLight) return;
+    if (!o.visible) { hidden.push(o); o.visible = true; }
+    if (o.frustumCulled) { loose.push(o); o.frustumCulled = false; }
+  });
+  frame = 0;
+  draw();
+  for (const o of hidden) o.visible = false;
+  for (const o of loose) o.frustumCulled = true;
+  frame = 0;
+  draw();
+}
+
+// How long one picture takes, in seconds, waiting until it is really finished.
+function cost() {
+  const gl = renderer.getContext(), dot = new Uint8Array(4), took = [];
+  const done = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); };
+  done();
+  for (let i = 0; i < 7 && took.reduce((x, y) => x + y, 0) < 0.6; i++) {
+    const t = performance.now();
+    draw();
+    done();
+    took.push((performance.now() - t) / 1000);
+  }
+  return took.sort((x, y) => x - y)[took.length >> 1];
+}
+
+// Finds the best picture this device can draw in good time, by trying, and remembers it for next time.
+// It starts with the plain one, so that a slow phone never has to struggle through a better one.
+const GOOD = 0.012, LEAST = 0.6;
+function fit() {
+  const best = save.look ?? (drawnByHand ? 0 : touch ? 1 : 2), known = save.fit;
+  if (known && (save.look === null || known.level === save.look)) {
+    setLevel(known.level);
+    sharpness = Math.min(sharpness, known.sharp);
+    resize();
+    warm();
+    return;
+  }
+  setLevel(save.look ?? 0);
+  warm();
+  let took = cost();
+  while (save.look === null && level < best && took < GOOD * 0.4) {
+    const was = level;
+    setLevel(level + 1);
+    if (level === was) break;      // it claims to manage, but shows black
+    warm();
+    took = cost();
+    if (took > GOOD * 1.2) { setLevel(level - 1); warm(); took = cost(); break; }
+  }
+  if (took > GOOD) sharpness = Math.max(LEAST, sharpness * Math.sqrt(GOOD / took));
+  resize();
+  remember();
+}
+const remember = () => { save.fit = { level, sharp: +sharpness.toFixed(2) }; keep(); };
+
+// If it still struggles, once the phone is hot say, soften the picture. When that is no help, something else is holding
+// it up: too much to draw, or a phone saving its battery. Then the picture goes back, and between days gets plainer.
+let then = 0, pace = 1 / 60, since = 0, tried = null, tooMuch = false;
+function keepUp(real) {
+  if (real > 0.5) return;       // a hiccup, or back from another app
+  pace += (real - pace) * 0.08;
+  if (++since < 45) return;
+  since = 0;
+  if (tooMuch && screen !== 'play') { tooMuch = false; setLevel(level - 1); warm(); remember(); return; }
+  if (tried) {
+    const helped = pace < tried.pace * 0.93;
+    if (!helped) { sharpness = tried.sharp; resize(); tooMuch = level > 0 && save.look === null; since = -1800; }
+    tried = null;
+    if (!helped) return;
+    remember();
+  }
+  if (pace < 1 / 45 || sharpness <= LEAST) return;
+  tried = { pace, sharp: sharpness };
+  sharpness = Math.max(LEAST, sharpness * clamp(Math.sqrt(1 / 58 / pace), 0.65, 0.9));
+  resize();
+}
+
 function loop(now) {
   requestAnimationFrame(loop);
   const real = (now - then) / 1000;
   then = now;
   if (window.__manual || document.hidden) return;
-  update(Math.min(real, 1 / 20));
+  // However slowly the pictures come, a second of milking lasts a second.
+  for (let left = Math.min(real, 0.3); left > 0; left -= 1 / 20) update(Math.min(left, 1 / 20));
   draw();
-  slowFrames = real > 1 / 42 && real < 0.5 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-  if (slowFrames > 50) {
-    slowFrames = 0;
-    if (sharpness > 1.05) {
-      sharpness = Math.max(1, sharpness * 0.8);
-      resize();
-    } else if (level > 0 && save.look === null) setLevel(level - 1);
-    else if (sharpness > 0.7) { sharpness = Math.max(0.7, sharpness * 0.8); resize(); }
-  }
+  keepUp(real);
 }
 
 // --- Open the gate ---
@@ -780,8 +872,9 @@ function open() {
   cat = new Cat(scene);
   flies = new Flies(scene);
   yard.show(save.owned);
+  world.sun.shadow.autoUpdate = false;
   toTitle();
-  setLevel(level);
+  fit();
   for (let i = 0; i < 60; i++) star.update(1 / 30);
   $('start').disabled = false;
   document.activeElement?.blur();
@@ -803,6 +896,6 @@ window.__game = {
   update, draw, press, release, pullPail, help,
   get morning() { return morning; }, get screen() { return screen; }, get save() { return save; }, set save(v) { save = v; },
   get info() { return renderer.info.render; },
-  shadows, setLevel, tune, sound, chip, cowFor, scene, camera, look, pause,
+  shadows, setLevel, tune, sound, chip, cowFor, scene, camera, look, pause, get world() { return world; },
   get level() { return LEVELS[level].name; }, get radio() { return sound.radio.now; },
 };

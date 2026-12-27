@@ -71,29 +71,32 @@ test('every cow has a record of her own, on the shelf and close to her pace', ()
   }
 });
 
-test('Human FM plays through its records, and puts on the song of the cow being milked', async () => {
+test('Human FM plays every record to its end, then the next, whoever is being milked', async () => {
   const sound = fakeSound(), radio = new Radio(sound), heard = [];
-  radio.turned = () => heard.push(radio.song);
+  let long = 0;      // how much had been played, looking once a second
+  radio.turned = () => { if (heard.length) assert.ok(long > 58.9, `cut off after ${long} s`); heard.push(radio.song); };
   radio.tune(human);
-  await listen(radio, 200);
-  assert.deepEqual(heard, [0, 1, 2, 3], 'one after another, about a minute each');
+  for (let t = 0; t < 420; t++) {
+    radio.beat = 0.43 + (t % 5) * 0.06;       // cows come and go
+    radio.soft = t % 2 > 0;
+    await listen(radio, 1);
+    long = radio.deck.place;
+  }
+  assert.deepEqual(heard, [0, 1, 2, 3, 4, 5, 0], 'all six in turn, then round again');
+});
 
-  const doris = records.findIndex((r) => r.cow === 'doris');
-  radio.cow = 'doris'; radio.beat = (RULES.drain + COWS.doris.refill) / 2;
-  radio.tune(null); radio.tune(human);
-  await listen(radio, 20);
-  assert.equal(radio.song, doris);
-  assert.ok(Math.abs(radio.pulse - radio.beat) < 1e-9, 'in time with her');
-
-  radio.cow = null; radio.beat = 0.6;
+test('Human FM carries on from the same place when you come back to it', async () => {
+  const radio = new Radio(fakeSound());
+  radio.tune(human);
+  await listen(radio, 90);
+  const { song, deck: { place } } = radio;
+  assert.equal(song, 1);
+  radio.tune(3);
   await listen(radio, 5);
-  assert.equal(radio.song, doris, 'her song plays on while she walks off');
-  radio.cow = 'pepper';
-  await listen(radio, 5);
-  assert.equal(radio.now.song, 'Watch Her Feet');
-  radio.cow = 'doris';
+  radio.tune(human);
   await listen(radio, 3);
-  assert.ok(radio.deck.place > 20, 'and picks up where it left off');
+  assert.equal(radio.song, song);
+  assert.ok(Math.abs(radio.deck.place - place) < 3);
 });
 
 test('Human FM moves on when a record cannot be found, and stops when the dial is turned', async () => {

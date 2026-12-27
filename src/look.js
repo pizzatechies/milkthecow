@@ -3,12 +3,15 @@
 import * as THREE from 'three';
 import { air } from './kit.js';
 
-// How much work each picture is. `main.js` starts in the middle or at the top and steps down if
-// the frames come too slowly.
+const hours = (n) => Array.from({ length: n }, (_, i) => i / (n - 1));
+
+// How much work each picture is. `main.js` finds the best one the device can draw in time.
+//   still  shadows are redrawn every so many pictures
+//   sky    how sharply the sky is caught for lighting things, and at which hours (0 is first light, 1 is full morning)
 export const LEVELS = [
-  { name: 'Fast', post: false, sharp: 1.5, samples: 0, shadow: 1024, reach: 45, fur: 0, grass: 0.09, leaves: 0.4 },
-  { name: 'Balanced', post: true, sharp: 1.5, samples: 2, ao: 7, blur: 0, beams: 12, crisp: 0.2, shadow: 1024, reach: 70, fur: 10, grass: 0.32, leaves: 0.7 },
-  { name: 'Full', post: true, sharp: 2, samples: 4, ao: 14, blur: 18, beams: 24, crisp: 0.28, shadow: 2048, reach: 85, fur: 20, grass: 1, leaves: 1 },
+  { name: 'Fast', post: false, sharp: 1.5, samples: 0, shadow: 1024, reach: 45, still: 3, sky: { size: 32, at: [0.4] }, fur: 0, grass: 0.09, leaves: 0.4 },
+  { name: 'Balanced', post: true, sharp: 1.5, samples: 2, ao: 7, blur: 0, beams: 12, crisp: 0.2, shadow: 1024, reach: 70, still: 2, sky: { size: 64, at: hours(8) }, fur: 10, grass: 0.32, leaves: 0.7 },
+  { name: 'Full', post: true, sharp: 2, samples: 4, ao: 14, blur: 18, beams: 24, crisp: 0.28, shadow: 2048, reach: 85, still: 1, sky: { size: 256, at: hours(14) }, fur: 20, grass: 1, leaves: 1 },
 ];
 
 const VERTEX = 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }';

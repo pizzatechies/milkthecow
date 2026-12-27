@@ -1,4 +1,4 @@
-// The barn radio. Every station keeps time with the cow being milked, whatever else is wrong with it.
+// The barn radio. Every station but Human FM keeps time with the cow being milked, whatever else is wrong with it.
 //
 // A station's play(k, n, t, s, song) is called once per step: n counts steps, t is when to sound,
 // s is how long a step lasts. k holds the instruments. level evens out the loudness between stations.
@@ -24,7 +24,7 @@ export const STATIONS = [
   {
     id: 'human', level: 0.88, at: '89.2', name: 'Human FM', does: 'Dance music about cows, sung and played by AI', host: 118,
     songs: ['Calm as a Pond', 'Little Cow, Big Cream', 'Watch Her Feet', 'Doris Will Not Be Hurried', 'Morag, Lift Up Your Hair', 'Four Time Champion'],
-    // The only station with records (audio/songs, made by tools/songs). Each cow has her own, near the pace she likes.
+    // The only station with records (audio/songs, made by tools/songs). They play in turn, each one to its end.
     records: [{ cow: 'daisy', bpm: 112.5 }, { cow: 'buttercup', bpm: 140.5 }, { cow: 'pepper', bpm: 117.8 }, { cow: 'doris', bpm: 86.6 }, { cow: 'morag', bpm: 100.5 }, { cow: 'duchess', bpm: 125 }],
   },
   {
@@ -139,7 +139,7 @@ export class Radio {
     this.beat = 0.6;
     this.clear = false;     // a long aerial takes the static away
     this.song = 0;
-    this.cow = null;        // who is being milked
+    this.record = 0;        // which record is on, or goes on next
     this.soft = false;      // turned down, so that the milk can be heard going into the pail
     this.left = {};         // how far each record had got when it was taken off
   }
@@ -148,8 +148,7 @@ export class Radio {
   tune(index) {
     if (index === this.station) return;
     this.station = index;
-    this.song = 0;
-    this.asked = undefined;
+    this.song = STATIONS[index]?.records ? this.record : 0;
     if (this.sound.ctx) this.plug(true);
   }
 
@@ -161,7 +160,7 @@ export class Radio {
   // Seconds between beats of whatever is playing.
   get pulse() {
     const record = this.deck && STATIONS[this.station]?.records?.[this.song];
-    return record ? 60 / (record.bpm * this.deck.rate) : this.beat;
+    return record ? 60 / record.bpm : this.beat;
   }
 
   get volume() { return 0.42 * STATIONS[this.station].level * (this.soft ? 0.6 : 1); }
@@ -244,33 +243,25 @@ export class Radio {
     }
   }
 
-  // Looks after the record player. When a cow walks up her own song goes on, nudged to her exact pace.
+  // Looks after the record player: every record plays to its end, and then the next one goes on.
   spin(st) {
-    const now = this.sound.ctx.currentTime, all = st.records;
-    if (this.cow !== this.asked) {
-      this.asked = this.cow;
-      const hers = all.findIndex((r) => r.cow === this.cow);
-      if (hers >= 0 && !(this.deck && this.song === hers)) { this.put(st, hers); return; }
-    }
-    const d = this.deck;
+    const now = this.sound.ctx.currentTime, d = this.deck;
     if (!d) { this.put(st, this.song); return; }
     if (d.source && now >= d.at) {
-      d.place += (now - d.at) * d.rate;
+      d.place += now - d.at;
       d.at = now;
-      const record = all[this.song], rate = record.cow === this.cow ? 60 / this.beat / record.bpm : 1;
-      if (rate !== d.rate) { d.source.playbackRate.setTargetAtTime(rate, now, 0.2); d.rate = rate; }
     }
-    if (d.source ? d.place >= d.length : now > d.giveUp) this.put(st, (this.song + 1) % all.length);
+    if (d.source ? d.place >= d.length : now > d.giveUp) this.put(st, (this.song + 1) % st.records.length);
   }
 
   // Puts a record on. The presenter talks while it is found.
   put(st, song) {
     const c = this.sound.ctx, bus = this.bus, t = c.currentTime;
     this.lift();
-    this.song = song;
+    this.song = this.record = song;
     this.turned?.();
     this.kit(bus).babble(t + 0.15, 1.3, st.host);
-    const deck = this.deck = { song, rate: 1, giveUp: t + 12 };
+    const deck = this.deck = { song, giveUp: t + 12 };
     this.sound.record(st.records[song].cow).then((buffer) => {
       if (this.deck !== deck) return;
       const s = c.createBufferSource(), g = c.createGain(), from = this.left[song] ?? 0;
