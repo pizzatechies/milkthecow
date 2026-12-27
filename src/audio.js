@@ -178,8 +178,6 @@ const sounds = {
   },
   // She was let go before the teat was empty.
   stem(hand) { this.jets[hand]?.gain.setTargetAtTime(0, this.ctx.currentTime + 0.03, 0.035); },
-  ready(hand) { this.tone({ dur: 0.09, type: 'triangle', from: hand ? 784 : 659, gain: 0.045 }); },
-  rushed() { this.noise({ dur: 0.14, from: 700, to: 380, q: 2.4, gain: 0.16 }); },
   hoof(gain = 0.13) { this.noise({ dur: 0.08, from: 420, to: 170, q: 2.4, gain, attack: 0.002 }); },
   warn() {
     this.noise({ dur: 0.26, from: 520, to: 1500, q: 1.1, gain: 0.22, attack: 0.03 });

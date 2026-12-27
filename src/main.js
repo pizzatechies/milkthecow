@@ -392,13 +392,11 @@ function react(events) {
         }
         break;
       case 'rushed':
-        sound.rushed();
         star.jolt = Math.max(star.jolt, 0.35);
         star.grip(e.hand, a);
         ui.note('Too soon', ...above(a, 60), 'bad');
         break;
       case 'pinch':
-        sound.rushed();
         star.jolt = 0.4;
         star.grip(e.hand, a);
         ui.note('Let go', ...above(a, 60), 'bad');
@@ -628,7 +626,6 @@ matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener('ch
 
 // --- Every frame ---
 
-const wasFull = [true, true];
 let nextHum = 8, nextCall = 12;
 
 function playFrame(dt) {
@@ -671,9 +668,6 @@ function playFrame(dt) {
       if (m.pailAway) b.set(PAIL_HOME.x, 0, PAIL_HOME.z);
       milk.jet(i, slow, a, b, m.mood);
     }
-    const full = t.fill >= RULES.full;
-    if (milking && full && !wasFull[i] && !t.held) sound.ready(i);
-    wasFull[i] = full;
   });
 
   world.setTruck(1 - m.timeLeft / m.seconds, save.owned.includes('bumps'));
