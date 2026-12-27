@@ -14,12 +14,15 @@ V = {
   'noglue': [(K, "export function glue(root, loose = []) {", "export function glue(root, loose = []) { return root;")],
 }
 V['oldshader'] = V['fivelooks'] + V['longlight']
+ONE = "    shadow = texture(shadowMap, shadowCoord.xyz);"
+V['lod'] = [(K, ONE, "    shadow = textureLod(shadowMap, shadowCoord.xyz, 0.);")]
+V['twolooks'] = [(K, ONE, "    vec2 aside = .6 / shadowMapSize;\n    shadow = .5 * (texture(shadowMap, vec3(shadowCoord.xy - aside, shadowCoord.z)) + texture(shadowMap, vec3(shadowCoord.xy + aside, shadowCoord.z)));")]
 V['neither'] = V['oldshader'] + V['nocost']
-MARK = "  if ((window.__n = (window.__n || 0) + 1) < 6 || __n % 10 === 0) console.log('MARK picture ' + __n + ' ' + canvas.width);"
+MARK = "  if ((window.__n = (window.__n || 0) + 1) < 6 || __n % 10 === 0) console.log('MARK picture ' + __n + ' ' + renderer.domElement.width);"
 if sys.argv[1] == 'v161':
     edit(M, "  update(Math.min(real, 1 / 20));\n  draw();", "  update(Math.min(real, 1 / 20));\n  draw();\n" + MARK)
     sys.exit()
 for e in V[sys.argv[1]]: edit(*e)
 edit(M, "  frame = 0;\n  draw();\n  for (const o of hidden)", "  frame = 0;\n  console.log('MARK warm: everything');\n  draw();\n  console.log('MARK warm: drawn');\n  for (const o of hidden)")
 edit(M, "  setLevel(save.look ?? 0);\n  warm();\n  let took = cost();", "  console.log('MARK fit');\n  setLevel(save.look ?? 0);\n  console.log('MARK level set');\n  warm();\n  console.log('MARK warm');\n  let took = cost();\n  console.log('MARK cost ' + took);")
-edit(M, "  draw();\n  keepUp(real);", "  draw();\n  if ((window.__n = (window.__n || 0) + 1) < 6 || __n % 10 === 0) console.log('MARK picture ' + __n + ' ' + canvas.width);\n  keepUp(real);")
+edit(M, "  draw();\n  keepUp(real);", "  draw();\n  if ((window.__n = (window.__n || 0) + 1) < 6 || __n % 10 === 0) console.log('MARK picture ' + __n + ' ' + renderer.domElement.width);\n  keepUp(real);")

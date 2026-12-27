@@ -6,7 +6,7 @@ jobs:
   hunt:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { without: [asis, v161, nocost, oldshader, neither], try: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { without: [asis, fivelooks, longlight, lod, twolooks], try: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
