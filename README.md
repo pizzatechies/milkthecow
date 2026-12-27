@@ -31,7 +31,7 @@ Each cow refills at her own pace, and a contented cow gives more. A week is seve
 - `src/look.js` is the camera's side of the picture: depth of field, glow, film colour, and the three graphics levels
   (Fast, Balanced, Full). The game picks one to suit the device; players can change it on the pause screen.
 - `src/radio.js` is the barn radio. Eight stations play music written and performed by code. The ninth, Human FM, plays six
-  recorded songs (`audio/songs/`), one for each cow, close to the pace she likes to be milked at.
+  recorded dance tracks (`audio/songs/`), one for each cow, close to the pace she likes to be milked at.
 - `src/audio.js` makes the other sounds. The moos are recordings of real cows, and the milk going into the pail is a real pail, in `audio/`. `src/ui.js` is the signs and screens. `src/main.js` ties it together.
 
 Progress is saved in the browser's local storage.
