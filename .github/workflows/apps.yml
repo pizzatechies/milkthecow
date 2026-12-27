@@ -35,16 +35,8 @@ jobs:
           (cd out && zip -qry milk-the-cow-unsigned.ipa Payload && rm -r Payload)
       - uses: actions/upload-artifact@v6
         with: { name: ipa, path: out/milk-the-cow-unsigned.ipa, if-no-files-found: error }
-
-  iphone-check:
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with: { node-version: 24 }
-      - run: npm ci && npm run sync
       - name: Run it in a simulated iPhone
+        timeout-minutes: 20
         run: |
           phone=$(xcrun simctl list devices available -j | node -e '
             const all = Object.entries(JSON.parse(require("fs").readFileSync(0)).devices).filter(([k]) => k.includes("iOS")).flatMap(([, v]) => v);
@@ -76,6 +68,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with: { name: apk, path: out/milk-the-cow.apk, if-no-files-found: error }
       - name: Run it in a simulated Android phone
+        timeout-minutes: 15
         run: bash tools/try-android.sh out/milk-the-cow.apk
       - uses: actions/upload-artifact@v6
         if: always()

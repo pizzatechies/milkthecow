@@ -55,7 +55,8 @@ npm ci && npm run apk
 ```
 
 - **APK:** signed with a throwaway test key unless you add `android/keystore.properties` (see `android/app/build.gradle`).
-  An APK signed with a different key will not install over an old one; uninstall first, which clears progress.
+  Each machine makes its own test key, and GitHub makes a new one every run. An APK signed with a different key
+  will not install over an old one; uninstall first, which clears progress.
 - **IPA:** unsigned. An iPhone will not open it until it is signed with an Apple account, either by a
   sideloading tool or by opening `ios/App/App.xcodeproj` in Xcode and choosing your team.
 - **Icons:** `python3 tools/icons.py` recuts them all from `tools/daisy.png`.

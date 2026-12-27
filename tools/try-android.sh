@@ -7,16 +7,23 @@ image='system-images;android-36;google_apis;x86_64'
 sdk=$ANDROID_HOME
 export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator:$PATH"
 
+# Both tools must agree on where simulated phones live; left alone, they can differ.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME" shots
+trap 'tail -20 emulator.log; cp emulator.log shots/' EXIT
+
 sudo chmod a+rw /dev/kvm
 yes | sdkmanager --licenses > /dev/null || true
 sdkmanager emulator platform-tools "$image" > /dev/null
 echo no | avdmanager create avd -n cow -k "$image" -d pixel_7 --force > /dev/null
 emulator -avd cow -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-adb wait-for-device
+phone=$!
+sleep 15
+kill -0 "$phone" || { echo 'The simulated phone stopped as it started.'; exit 1; }
+timeout 120 adb wait-for-device
 timeout 420 adb shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
 sleep 10
 
-mkdir -p shots
 snap() { adb exec-out screencap -p > "shots/$1.png"; }
 adb install "$apk"
 adb logcat -c

@@ -34,7 +34,33 @@ try {
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.1;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+
+// In Apple's iPhone simulator, soft shadow maps came out as shade everywhere. So before building
+// the farm, light a small slab with a post on it: one side must come out dark and the other bright.
+function shadowsWork(type) {
+  renderer.shadowMap.type = type;
+  const lab = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  const white = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.2), white), post = new THREE.Mesh(new THREE.BoxGeometry(1, 4, 0.2), white);
+  const lamp = new THREE.DirectionalLight('#ffffff', 3);
+  slab.receiveShadow = post.castShadow = lamp.castShadow = true;
+  eye.position.z = 0.6;            // in front of the slab, behind the post
+  post.position.set(-0.5, 0, 1.5); // shades the left half
+  lamp.position.set(0, 0, 4);
+  lamp.shadow.mapSize.set(64, 64);
+  Object.assign(lamp.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 8 });
+  lab.add(slab, post, lamp);
+  const shot = new THREE.WebGLRenderTarget(8, 8), px = new Uint8Array(8 * 8 * 4);
+  renderer.setRenderTarget(shot);
+  renderer.render(lab, eye);
+  renderer.readRenderTargetPixels(shot, 0, 0, 8, 8, px);
+  renderer.setRenderTarget(null);
+  const at = (x) => px[(4 * 8 + x) * 4];
+  shot.dispose(); lamp.dispose(); white.dispose(); slab.geometry.dispose(); post.geometry.dispose();
+  return at(1) < 60 && at(6) > 120;
+}
+const shadows = [['soft', THREE.PCFShadowMap], ['plain', THREE.BasicShadowMap]].find(([, type]) => shadowsWork(type))?.[0] || 'off';
+if (shadows === 'off') renderer.shadowMap.enabled = false;
 let sharpness = Math.min(devicePixelRatio || 1, touch ? 1.75 : 2);
 
 const scene = new THREE.Scene();
@@ -653,4 +679,5 @@ window.__game = {
   update, draw, press, release, pullPail, help,
   get morning() { return morning; }, get screen() { return screen; }, get save() { return save; }, set save(v) { save = v; },
   get info() { return renderer.info.render; },
+  shadows,
 };
