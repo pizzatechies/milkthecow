@@ -37,13 +37,10 @@ jobs:
       - uses: actions/upload-artifact@v6
         with: { name: ipa, path: out/milk-the-cow-unsigned.ipa, if-no-files-found: error }
 
-  # Photographs the game in a simulated iPhone. A job of its own, so that a slow Mac never holds up the app, and
-  # on both kinds of Mac, because the Intel ones can take minutes to draw a frame and the Apple ones can be busy.
+  # Photographs the game in a simulated iPhone. A job of its own, so that it never holds up the app, and on an
+  # Apple-chip Mac, because the Intel ones can take many minutes to draw a single frame.
   look:
-    strategy:
-      fail-fast: false
-      matrix: { mac: [macos-26, macos-26-intel] }
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -87,4 +84,4 @@ jobs:
           ls iphone-crashes
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: 'iphone-screenshot-${{ matrix.mac }}', path: 'iphone-*' }
+        with: { name: iphone-screenshot, path: 'iphone-*' }
