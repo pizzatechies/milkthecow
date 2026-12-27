@@ -1,0 +1,10 @@
+{
+  "name": "Milk the Cow",
+  "short_name": "Milk the Cow",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#ffc42e",
+  "theme_color": "#ffc42e",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

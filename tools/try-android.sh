@@ -31,11 +31,11 @@ adb install "$apk"
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n "$id/.MainActivity"
-sleep 40; snap 1-title
-read -r w h < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/')
-adb shell input tap $((w / 2)) $((h * 94 / 100)); sleep 6; snap 2-day
-adb shell input tap $((w / 2)) $((h * 68 / 100)); sleep 30
-adb shell input swipe $((w * 19 / 100)) $((h * 90 / 100)) $((w * 19 / 100)) $((h * 90 / 100)) 2500 & sleep 1.2; snap 3-cow; wait $!
+sleep 2; snap 0-splash; sleep 40; snap 1-title
+read -r w h < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\2 \1/') # sideways
+adb shell input tap $((w * 21 / 100)) $((h * 90 / 100)); sleep 6; snap 2-day
+adb shell input tap $((w * 34 / 100)) $((h * 63 / 100)); sleep 30
+adb shell input swipe $((w * 13 / 100)) $((h * 84 / 100)) $((w * 13 / 100)) $((h * 84 / 100)) 2500 & sleep 1.2; snap 3-cow; wait $!
 adb shell pidof "$id"
 adb logcat -d > shots/log.txt
 if grep "FATAL EXCEPTION" shots/log.txt; then exit 1; fi

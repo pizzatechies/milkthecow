@@ -120,6 +120,13 @@ kbd { display: inline-grid; place-items: center; min-width: 32px; height: 32px; 
 .tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 19px; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 9px rgb(22 35 92 / .7); }
 .tag[hidden] { display: none; }
 
+/* --- Splash --- */
+/* Sized by the longer side, to sit exactly over the launch picture the phone shows first. */
+#splash { position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; gap: 1.6vmax; background: #ffc42e; transition: opacity .45s, visibility .45s; }
+#splash img { display: block; width: auto; height: 21vmax; }
+#splash img + img { height: 10.5vmax; }
+#splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
+
 /* --- Screens --- */
 .screen { position: fixed; inset: 0; display: none; padding: calc(20px + var(--safe-t)) calc(20px + var(--safe-r)) calc(20px + var(--safe-b)) calc(20px + var(--safe-l)); overflow-y: auto; }
 [data-screen="loading"] #title, [data-screen="title"] #title, [data-screen="card"] #card, [data-screen="tally"] #tally,
@@ -202,14 +209,80 @@ h1 { font-size: clamp(84px, min(15.5vw, 25vh), 208px); line-height: .74; color: 
   .begin, .begin .big { width: 100%; }
 }
 @media (max-width: 860px) { .pair { grid-template-columns: minmax(0, 460px); justify-content: center; } }
-@media (max-height: 480px) {
-  .pad { width: 112px; height: 112px; bottom: 14px; }
-  .middle { bottom: 14px; width: min(190px, 24vw); gap: 5px; }
+/* A phone on its side: short and wide. */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .top { inset-block-start: calc(8px + var(--safe-t)); grid-template-columns: minmax(0, 150px) minmax(0, 176px) minmax(0, 146px) 1fr; gap: 8px; }
+  .top .sign { padding: 5px 11px 7px; border-width: 4px; border-radius: 13px; }
+  .top .cow { width: 100%; }
+  .top b { font-size: 17px; }
+  .top span { font-size: 13px; }
+  .lane span { display: none; }
+  .track { margin-top: 0; }
+  .bar { grid-template-columns: 38px 1fr; margin-top: 1px; font-size: 12px; }
+  .bar > div { height: 9px; }
+  .tank { height: 18px; }
+  .tools { justify-self: end; }
+  #coach { left: calc(14px + var(--safe-l)); top: calc(80px + var(--safe-t)); translate: 0; max-width: 300px; padding: 7px 16px; font-size: 16px; text-align: left; }
+  .pad { width: 112px; height: 112px; bottom: calc(8px + var(--safe-b)); }
+  .middle { bottom: calc(10px + var(--safe-b)); width: min(190px, 24vw); gap: 5px; }
   #streak { grid-auto-flow: column; align-items: center; gap: 6px; }
   #streak b { font-size: 40px; }
-  #coach { font-size: 17px; }
-  .bar { margin-top: 1px; }
+
+  .screen { padding-block: calc(10px + var(--safe-t)) calc(12px + var(--safe-b)); }
+  h1 { font-size: min(12.5vw, 27vh); }
+  .big { min-height: 52px; padding: 4px 28px; font-size: 22px; }
+  .plate { padding: 14px 20px; gap: 8px; }
+  .plate h2 { font-size: 38px; }
+  #card .plate { width: min(100%, 700px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: 26px; }
+  #card .plate > * { grid-column: 1; }
+  #card #cardCows { grid-column: 2; grid-row: 1 / 5; align-self: center; gap: 5px; }
+  #cardCows li { grid-template-columns: 38px 1fr; gap: 10px; }
+  #cardCows svg { width: 38px; height: 38px; }
+  #cardCows b { font-size: 16px; }
+  #cardCows span { font-size: 13px; line-height: 1.15; }
+  #cardNote { font-size: 16px; }
+  #cardGoal { font-size: 15px; }
+  #tally { grid-template-rows: minmax(0, 1fr); }
+  .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; height: 100%; max-height: 380px; max-width: 800px; margin: 0; }
+  #tally .plate { min-height: 0; padding: 12px 16px; }
+  #tally .plate:not(.shop) { grid-template-columns: auto 1fr; column-gap: 10px; overflow-y: auto; }
+  #tally .plate:not(.shop) > :not(#cap, #tallyHead) { grid-column: 1 / 3; }
+  #tallyHead { align-self: center; }
+  #tally .plate h2 { font-size: 30px; white-space: nowrap; }
+  #cap svg { width: 52px; height: 52px; margin: 0; }
+  #tallyLine { font-size: 15px; line-height: 1.25; }
+  #pay { font-size: 15px; }
+  #pay td { padding: 2px 0; }
+  #pay tr:last-child td { font-size: 17px; padding-top: 4px; }
+  #again { min-height: 38px; padding-block: 2px; }
+  .shop { grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .shop > p { align-self: center; }
+  .shop > ul, .shop > .big { grid-column: 1 / 3; }
+  #shelf { height: 100%; overflow-y: auto; align-content: start; padding-right: 4px; }
+  #shelf li { grid-template-columns: 1fr 88px; }
+  #shelf b { font-size: 16px; }
+  #shelf span { font-size: 13px; }
+  #fair .plate { width: min(100%, 680px); grid-template-columns: auto minmax(0, 1fr); column-gap: 22px; justify-items: start; text-align: left; align-items: center; }
+  #fair .plate > * { grid-column: 2; }
+  #fair #rosette { grid-column: 1; grid-row: 1 / 5; }
 }
+
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) and (max-width: 740px) {
+  .top { grid-template-columns: minmax(0, 116px) minmax(0, 150px) minmax(0, 124px) 1fr; gap: 6px; }
+  .top .sign { padding-inline: 9px; }
+  .bar { grid-template-columns: 34px 1fr; gap: 5px; }
+  #tally .plate.shop h2 { font-size: 24px; }
+  .shop > p { font-size: 15px; }
+}
+
+/* The game is played sideways. A browser cannot turn the phone, so ask. */
+#turn { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #turn { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 32px; text-align: center; background: var(--cobalt); color: #fff; }
+  #turn svg { width: 132px; height: 132px; animation: turn 2.6s infinite; }
+  #turn p { font: 400 44px/.95 Modak, "Baloo 2", system-ui, sans-serif; text-wrap: balance; max-width: 7em; }
+}
+@keyframes turn { 0%, 25% { rotate: 0deg; } 55%, 85% { rotate: -90deg; } 100% { rotate: 0deg; } }
 /* Fingers do not need arrow keys. */
 @media (hover: none) { kbd, .keys { display: none; } .pad.left { left: calc(16px + var(--safe-l)); } .pad.right { right: calc(16px + var(--safe-r)); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } .note { animation: rise 1.05s forwards !important; } }

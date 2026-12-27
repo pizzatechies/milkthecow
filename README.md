@@ -45,7 +45,7 @@ Set `BALANCE=1` to print how they did.
 it cannot change once an app is in a store, so settle it before then (it is in `capacitor.config.json`,
 `android/app/build.gradle` and the Xcode project).
 
-Every push that touches the game builds both apps on GitHub. Open the run under Actions and look for
+Every push that touches the game builds both apps on GitHub. Open the "Android app" or "iPhone app" run under Actions and look for
 Artifacts: `apk`, `ipa`, and pictures of each app running in a simulated phone.
 
 To build the APK yourself you need Node 24, Java 21 and the Android SDK:
@@ -59,7 +59,11 @@ npm ci && npm run apk
   will not install over an old one; uninstall first, which clears progress.
 - **IPA:** unsigned. An iPhone will not open it until it is signed with an Apple account, either by a
   sideloading tool or by opening `ios/App/App.xcodeproj` in Xcode and choosing your team.
-- **Icons:** `python3 tools/icons.py` recuts them all from `tools/daisy.png`.
+- **Orientation:** both apps are landscape only. In a phone browser held upright, the game asks the player to turn it.
+- **Icons and splash:** `python3 tools/icons.py` recuts every size from Daisy's portrait (`tools/icon/daisy.png`) and
+  the Pizza Technologies badge (`art/powered-by.png`). To change the portrait, edit `tools/icon/portrait.html`, run
+  `npm start`, then `node tools/icon/render.cjs out.png tilt=0.07` (needs Playwright). The badge's logo is from
+  pizzatechnologies.dpdns.org.
 
 ## Licences
 

@@ -32,11 +32,11 @@ const until = async (screen, limit) => {
 };
 const say = (k, v) => console.log(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
 
-// Where things are on the glass. The page can start below a strip beside the camera.
-const [, high] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
-const strip = high - await ask('innerHeight * devicePixelRatio');
+// Where things are on the glass, held sideways. The page can start beside a strip for the camera.
+const long = Math.max(...adb('shell', 'wm', 'size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number));
+const strip = long - await ask('innerWidth * devicePixelRatio');
 const spot = (find) => ask(`(() => { const r = document.querySelector('${find}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, d: devicePixelRatio }; })()`);
-const glass = ({ x, y, d }) => [String(Math.round(x * d)), String(Math.round(y * d + strip))];
+const glass = ({ x, y, d }) => [String(Math.round(x * d + strip)), String(Math.round(y * d))];
 
 await ask(`(() => { window.__seen = []; const t0 = performance.now();
   for (const k of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'contextmenu', 'click'])

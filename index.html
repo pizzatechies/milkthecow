@@ -6,10 +6,17 @@
 <meta name="claude:search" content="A 3D farm game played in the browser. Milk a herd of clay-model cows by hand, taking turns with left and right in each cow's own rhythm, before the milk truck reaches the gate. Dodge kicks, shoo flies, squirt the barn cat, and spend milk money at the farm shop over a seven-day week. Cosy rhythm and timing game, works with keyboard, mouse or touch.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#6d8ce6">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body data-screen="loading">
+<div id="splash">
+  <img src="art/daisy.png" alt="Milk the Cow">
+  <img src="art/powered-by.png" alt="Powered by Pizza Technologies">
+</div>
 <canvas id="view" aria-label="A cow being milked in a farmyard"></canvas>
 
 <div id="hud" aria-live="off">
@@ -98,6 +105,11 @@
   <button id="resume" class="big">Back to milking</button>
   <button id="quit" class="quiet">Start this day over</button>
 </section></main>
+
+<div id="turn" role="status">
+  <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="4" width="20" height="40" rx="4.5" fill="#fbfdfa"/><rect x="17" y="9" width="14" height="28" rx="1.5" fill="#86a9ea"/><circle cx="24" cy="40.5" r="1.6" fill="#1f3fb4"/></svg>
+  <p>Turn your phone sideways</p>
+</div>
 
 <script type="module" src="src/main.js"></script>
 </body>

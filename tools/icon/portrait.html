@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<!-- Daisy's portrait for the app icon. tools/icon/render.cjs opens this and saves the picture. -->
+<title>Icon portrait</title>
+<style>body { margin: 0; background: transparent }</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { sculpt } from '/src/sdf.js';
+
+const ask = new URLSearchParams(location.search);
+const flat = ask.has('flat'); // plain silhouette, for Android's one-colour icons
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+r.setSize(2048, 2048);
+r.setClearColor(0, 0);
+r.toneMapping = flat ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+r.toneMappingExposure = 1.0;
+r.shadowMap.enabled = !flat;
+r.shadowMap.type = THREE.PCFShadowMap;
+document.body.append(r.domElement);
+const scene = new THREE.Scene();
+
+// A small photo studio: a big soft window above, warm and cool cards at the sides.
+const studio = new THREE.Scene();
+const card = (colour, power, at, size) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(...size), new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(power), side: THREE.DoubleSide }));
+  m.position.set(...at); m.lookAt(0, 0, 0); studio.add(m);
+};
+studio.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: '#a9b4cc', side: THREE.BackSide })));
+card('#ffffff', 7, [-3, 8, 5], [7, 4]);
+card('#fff0d0', 3.2, [9, 2, 2], [3, 9]);
+card('#cfe0ff', 3.2, [-9, 1, 1], [3, 9]);
+card('#ffffff', 4, [0, 6, -8], [12, 4]);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(studio, 0.02).texture;
+scene.environmentIntensity = 0.62;
+const key = new THREE.DirectionalLight('#fff6e6', 2.3);
+key.position.set(-2.2, 4.4, 5.2);
+key.castShadow = true;
+key.shadow.mapSize.set(4096, 4096);
+Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 14 });
+key.shadow.intensity = 0.6; key.shadow.radius = 9; key.shadow.normalBias = 0.02;
+scene.add(key);
+const bounce = new THREE.DirectionalLight('#ffd9b8', 0.8); bounce.position.set(0.5, -4, 4); scene.add(bounce);
+for (const [x, c] of [[-4, '#bcd4ff'], [4, '#ffe2b0']]) { const rim = new THREE.DirectionalLight(c, 2.6); rim.position.set(x, 2.4, -3); scene.add(rim); }
+
+const made = (parts, cell) => {
+  const s = sculpt(parts, { cell }), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
+  g.setAttribute('tint', new THREE.BufferAttribute(s.tint, 1));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(s.index), 1));
+  return g;
+};
+const stuff = (color, o = {}) => (flat ? new THREE.MeshBasicMaterial({ color: o.mono ?? '#000' }) : new THREE.MeshPhysicalMaterial({ color, roughness: 0.5, ...o, mono: undefined }));
+// Paints a surface by where each point sits on the model, so edges stay crisp at any size.
+const painted = (o, paint) => {
+  const m = stuff('#fff', o);
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tint; varying vec3 vAt; varying float vTint;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vTint = tint;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying float vTint;\nfloat cut(float v) { float w = max(fwidth(v), 1e-4); return smoothstep(-w, w, v); }')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${paint}`);
+  };
+  m.customProgramCacheKey = () => paint;
+  return m;
+};
+const add = (g, m, to = scene) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+const lin = (hex) => { const c = new THREE.Color(hex); return `vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(',')})`; };
+
+const INK = '#2b2a36', CREAM = '#fffaf0', PINK = flat ? '#ffffff' : '#ff9f9f', BLUSH = flat ? '#ffffff' : '#ff8387';
+const head = new THREE.Group();
+scene.add(head);
+
+// --- Head ---
+const face = add(made([
+  { egg: [0, 0.4, 0], r: [0.62, 0.56, 0.52] },
+  { from: [0, 0.25, 0.08], to: [0, -0.22, 0.3], r: [0.5, 0.43], k: 0.2 },
+  { ball: [0.27, 0.62, 0.24], r: 0.24, k: 0.2 }, { ball: [-0.27, 0.62, 0.24], r: 0.24, k: 0.2 },
+  { egg: [0, -0.36, 0.4], r: [0.7, 0.45, 0.44], k: 0.09, tint: 1 },
+  { egg: [0, -0.68, 0.34], r: [0.42, 0.22, 0.32], k: 0.1, tint: 1 },
+], 0.021), painted({ roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.5 }, `
+  float wide = .135 + .13 * smoothstep(.45, -.1, vAt.y) + .1 * smoothstep(.62, 1.05, vAt.y);
+  vec3 coat = mix(${lin(flat ? '#000000' : INK)}, ${lin(flat ? '#ffffff' : CREAM)}, cut(wide - abs(vAt.x + .012 * sin(vAt.y * 9.))));
+  vec3 nose = mix(${lin(PINK)}, ${lin(BLUSH)}, smoothstep(-.2, -.75, vAt.y) * .7);
+  diffuseColor.rgb = mix(coat, nose, cut(vTint - .5));`), head);
+face.updateMatrixWorld(true);
+const ray = new THREE.Raycaster();
+const on = (x, y, of = face) => { ray.set(V(x, y, 4), V(0, 0, -1)); return ray.intersectObject(of)[0]; };
+
+// --- Eyes ---
+const ball = new THREE.SphereGeometry(1, 64, 48);
+const glow = (at, s, to) => { const o = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: '#fff' })); o.position.set(...at); o.scale.set(...s); to.add(o); };
+for (const side of [-1, 1]) {
+  const p = on(side * 0.36, 0.3).point, eye = new THREE.Group();
+  eye.position.copy(p).add(V(0, 0, -0.03));
+  eye.rotation.set(-0.04, side * 0.3, side * 0.1);
+  head.add(eye);
+  add(ball, stuff('#ffffff', { roughness: 0.12, clearcoat: 1, mono: '#fff' }), eye).scale.set(0.19, 0.232, 0.09);
+  const iris = add(ball, stuff('#17131c', { roughness: 0.08, clearcoat: 1 }), eye);
+  iris.scale.set(0.142, 0.178, 0.075); iris.position.set(-side * 0.018, -0.008, 0.032);
+  glow([-0.052 - side * 0.018, 0.078, 0.092], [0.056, 0.064, 0.014], eye);
+  glow([0.05 - side * 0.018, -0.07, 0.096], [0.022, 0.026, 0.01], eye);
+}
+
+// --- Nostrils ---
+for (const side of [-1, 1]) {
+  const h = on(side * 0.25, -0.2), n = add(ball, stuff('#a3474f', { roughness: 0.6 }), head);
+  n.position.copy(h.point); n.lookAt(h.point.clone().add(h.face.normal)); n.scale.set(0.07, 0.095, 0.022);
+  n.rotation.z += side * -0.35; n.castShadow = false;
+}
+
+// --- Ears ---
+const leaf = new THREE.SphereGeometry(1, 128, 96), q = leaf.attributes.position;
+leaf.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(q.count), 1));
+for (let i = 0; i < q.count; i++) {
+  const x = q.getX(i), y = q.getY(i), z = q.getZ(i);
+  const w = 1 - 0.34 * x - 0.22 * x * x, d = Math.hypot(x * 0.95, y / 0.9);
+  q.setXYZ(i, x, y * w, z > 0 ? z - 1.25 * Math.exp(-((d / 0.62) ** 4)) : z);
+}
+leaf.computeVertexNormals();
+for (const side of [-1, 1]) {
+  const ear = add(leaf, painted({ roughness: 0.5, side: THREE.DoubleSide }, `
+    float ew = 1. - .34 * vAt.x - .22 * vAt.x * vAt.x;
+    float ring = 1. - length(vec2((vAt.x + .02) / .78, vAt.y / ew / .68));
+    diffuseColor.rgb = mix(${lin(flat ? '#000000' : INK)}, mix(${lin(PINK)}, ${lin(BLUSH)}, smoothstep(.0, .9, ring)), cut(ring) * step(-.35, vAt.z));`), head);
+  ear.scale.set(side * 0.4, 0.27, 0.1);
+  ear.position.set(side * 0.83, 0.56, -0.02);
+  ear.rotation.set(0.1, side * -0.24, side * 0.1);
+  if (side === -1 && !flat) {
+    const shape = new THREE.Shape(), a = 0.085, b = 0.1, c = 0.03;
+    shape.moveTo(-a + c, -b); shape.lineTo(a - c, -b); shape.quadraticCurveTo(a, -b, a, -b + c); shape.lineTo(a, b - c); shape.quadraticCurveTo(a, b, a - c, b);
+    shape.lineTo(-a + c, b); shape.quadraticCurveTo(-a, b, -a, b - c); shape.lineTo(-a, -b + c); shape.quadraticCurveTo(-a, -b, -a + c, -b);
+    const tag = add(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 5 }), stuff(ask.get('tag') ?? '#1f3fb4', { roughness: 0.32, clearcoat: 0.6 }), head);
+    tag.position.set(-0.94, 0.4, 0.08); tag.rotation.set(0.06, -0.2, -0.06);
+  }
+}
+
+// --- A forelock, swept to one side ---
+add(made([
+  { from: [-0.1, 0.9, 0.24], to: [0.1, 0.98, 0.3], r: [0.1, 0.13] },
+  { from: [0.1, 0.98, 0.3], to: [0.27, 0.86, 0.46], r: [0.13, 0.03], k: 0.05 },
+  { from: [-0.02, 0.93, 0.3], to: [0.1, 0.74, 0.53], r: [0.13, 0.03], k: 0.03 },
+  { from: [-0.08, 0.92, 0.28], to: [-0.1, 0.75, 0.52], r: [0.1, 0.025], k: 0.03 },
+], 0.012), stuff(CREAM, { roughness: 0.55, mono: '#fff' }), head);
+
+// --- The milk moustache ---
+if (!ask.has('dry')) {
+  const top = [], N = 34;
+  for (let i = 0; i <= N; i++) {
+    const u = (i / N) * 2 - 1, x = u * 0.52, y = -0.55 + 0.17 * u * u + 0.035 * Math.exp(-((u / 0.2) ** 2));
+    const h = on(x, y), fat = 0.112 * Math.sqrt(1 - 0.8 * u * u);
+    top.push({ ball: h.point.clone().addScaledVector(h.face.normal, -0.045).toArray(), r: fat, k: 0.05 });
+  }
+  const p0 = on(-0.2, -0.56), p1 = on(-0.2, -0.7);
+  const c0 = p0.point.clone().addScaledVector(p0.face.normal, -0.03), c1 = p1.point.clone().addScaledVector(p1.face.normal, 0);
+  top.push({ from: c0.toArray(), to: c1.toArray(), r: [0.09, 0.066], k: 0.07 }, { ball: c1.toArray(), r: 0.075, k: 0.03 });
+
+  // Her tongue, out for the rest.
+  const lick = new THREE.SphereGeometry(1, 96, 64), l = lick.attributes.position;
+  lick.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(l.count), 1));
+  for (let i = 0; i < l.count; i++) {
+    const x = l.getX(i), y = l.getY(i), z = l.getZ(i);
+    l.setXYZ(i, x * (1 - 0.1 * y), y, z - (z > 0 ? 0.42 * Math.exp(-((x / 0.2) ** 2)) * Math.min(1, Math.max(0, (y + 0.72) / 0.5)) : 0) + 0.5 * y * y * (y < 0 ? 1 : 0));
+  }
+  lick.computeVertexNormals();
+  const tongue = add(lick, painted({ roughness: 0.28, clearcoat: 0.7, mono: '#000' }, flat ? 'diffuseColor.rgb = vec3(0.);' : `
+    diffuseColor.rgb = mix(${lin('#f4566b')}, ${lin('#c92f48')}, exp(-pow(vAt.x / .13, 2.)) * smoothstep(-.7, -.2, vAt.y) * .75);`), head);
+  const mouth = on(0.25, -0.66);
+  tongue.scale.set(0.165, 0.27, 0.085);
+  tongue.position.copy(mouth.point).add(V(0.02, -0.07, 0.0));
+  tongue.rotation.set(-0.22, 0.24, 0.3);
+
+  add(made(top, 0.0125), stuff('#ffffff', { roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.08, mono: '#000' }), head);
+}
+
+head.rotation.set(0.07, Number(ask.get('turn') ?? 0), Number(ask.get('tilt') ?? 0));
+const cam = new THREE.PerspectiveCamera(16.2, 1, 0.1, 50);
+cam.position.set(0, 0.35, 9.4);
+cam.lookAt(0, 0.13, 0);
+r.render(scene, cam);
+window.ready = true;
+</script>

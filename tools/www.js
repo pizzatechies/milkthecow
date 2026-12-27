@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const out = new URL('www/', root);
 await rm(out, { recursive: true, force: true });
 await mkdir(out);
-for (const name of ['index.html', 'style.css', 'src', 'vendor', 'fonts']) {
+for (const name of ['index.html', 'style.css', 'icon.png', 'manifest.webmanifest', 'art', 'src', 'vendor', 'fonts']) {
   await cp(new URL(name, root), new URL(name, out), { recursive: true });
 }
 console.log(`Game copied to ${fileURLToPath(out)}`);

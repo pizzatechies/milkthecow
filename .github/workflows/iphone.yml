@@ -5,7 +5,7 @@ name: iPhone app
 on:
   workflow_dispatch:
   push:
-    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'ios/**', '.github/workflows/iphone.yml']
+    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'art/**', 'icon.png', 'manifest.webmanifest', 'tools/www.js', 'capacitor.config.json', 'package*.json', 'ios/**', '.github/workflows/iphone.yml']
 
 permissions:
   contents: read
@@ -48,9 +48,11 @@ jobs:
           xcrun simctl bootstatus "$phone"
           xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl launch "$phone" com.pizzatechies.milkthecow
+          sleep 4
+          xcrun simctl io "$phone" screenshot iphone-splash.png
           sleep 45
           xcrun simctl io "$phone" screenshot iphone.png
           xcrun simctl spawn "$phone" launchctl list | grep com.pizzatechies.milkthecow
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: iphone-screenshot, path: iphone.png }
+        with: { name: iphone-screenshot, path: 'iphone*.png' }

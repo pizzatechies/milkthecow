@@ -29,6 +29,7 @@ try {
   renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
 } catch (e) {
   $('start').textContent = 'This browser can’t draw 3D';
+  $('splash').classList.add('done');
   throw e;
 }
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -98,7 +99,9 @@ const toPasture = (cow, i) => {
 // --- Camera ---
 
 const VIEWS = {
-  title: (a) => (a > 1
+  title: (a) => (a > 1.6
+    ? { from: V(1.55, 1.42, 3.2), at: V(-0.12, 1.16, 0), fov: 40 }
+    : a > 1
     ? { from: V(1.85, 1.42, 3.05), at: V(0.28, 1.22, 0), fov: 40 }
     : { from: V(2.0, 1.45, 3.5), at: V(0.98, 1.6, 0), fov: 46 }),
   stool: (a) => {
@@ -530,6 +533,7 @@ $('mute').classList.toggle('silent', save.muted);
 addEventListener('blur', () => pause(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 addEventListener('resize', resize);
+matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener('change', (e) => { if (e.matches) pause(true); });
 
 // --- Every frame ---
 
@@ -671,8 +675,15 @@ function open() {
   document.activeElement?.blur();
   requestAnimationFrame((t) => { then = t; loop(t); });
 }
-// Let the title paint before the heavy lifting starts.
-requestAnimationFrame(() => setTimeout(open, 30));
+// Get the splash on screen before the heavy lifting starts, and leave it up long enough to read.
+const SPLASH = 2400;
+Promise.all([...$('splash').children].map((img) => img.decode().catch(() => {}))).then(() => {
+  const shown = performance.now();
+  requestAnimationFrame(() => setTimeout(() => {
+    open();
+    setTimeout(() => $('splash').classList.add('done'), Math.max(0, shown + SPLASH - performance.now()));
+  }, 30));
+});
 
 // For automated playtests: step time by hand and read the state.
 window.__game = {
