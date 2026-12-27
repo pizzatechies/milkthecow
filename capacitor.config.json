@@ -1,0 +1,9 @@
+{
+  "appId": "com.pizzatechies.milkthecow",
+  "appName": "Milk the Cow",
+  "webDir": "www",
+  "backgroundColor": "#6d8ce6",
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "hidden": true }
+  }
+}

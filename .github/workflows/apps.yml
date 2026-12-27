@@ -1,0 +1,82 @@
+# Builds the phone apps and photographs each one running, on every change to the game.
+# Finished files are under "Artifacts" at the bottom of each run.
+name: Phone apps
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**', 'tools/www.js', 'android/**', 'ios/**', 'capacitor.config.json', 'package*.json', '.github/workflows/apps.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: npm ci && npm run sync
+      - name: Build for iPhone
+        run: |
+          xcodebuild -version
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Pack the IPA (unsigned)
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app out/Payload/
+          (cd out && zip -qry milk-the-cow-unsigned.ipa Payload && rm -r Payload)
+      - uses: actions/upload-artifact@v6
+        with: { name: ipa, path: out/milk-the-cow-unsigned.ipa, if-no-files-found: error }
+
+  iphone-check:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: npm ci && npm run sync
+      - name: Run it in a simulated iPhone
+        run: |
+          phone=$(xcrun simctl list devices available -j | node -e '
+            const all = Object.entries(JSON.parse(require("fs").readFileSync(0)).devices).filter(([k]) => k.includes("iOS")).flatMap(([, v]) => v);
+            console.log(all.findLast((d) => d.name.startsWith("iPhone")).udid)')
+          xcrun simctl boot "$phone"
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination "id=$phone" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          xcrun simctl bootstatus "$phone"
+          xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$phone" com.pizzatechies.milkthecow
+          sleep 45
+          xcrun simctl io "$phone" screenshot iphone.png
+          xcrun simctl spawn "$phone" launchctl list | grep com.pizzatechies.milkthecow
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: iphone-screenshot, path: iphone.png }
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm test && npm run apk
+      - run: mkdir out && cp android/app/build/outputs/apk/release/app-release.apk out/milk-the-cow.apk
+      - uses: actions/upload-artifact@v6
+        with: { name: apk, path: out/milk-the-cow.apk, if-no-files-found: error }
+      - name: Run it in a simulated Android phone
+        run: bash tools/try-android.sh out/milk-the-cow.apk
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: android-screenshots, path: shots }

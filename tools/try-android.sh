@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Installs the APK on a simulated phone, taps through to the first cow and takes pictures.
+set -euo pipefail
+apk=$1
+id=com.pizzatechies.milkthecow
+image='system-images;android-36;google_apis;x86_64'
+sdk=$ANDROID_HOME
+export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator:$PATH"
+
+sudo chmod a+rw /dev/kvm
+yes | sdkmanager --licenses > /dev/null || true
+sdkmanager emulator platform-tools "$image" > /dev/null
+echo no | avdmanager create avd -n cow -k "$image" -d pixel_7 --force > /dev/null
+emulator -avd cow -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+adb wait-for-device
+timeout 420 adb shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+sleep 10
+
+mkdir -p shots
+snap() { adb exec-out screencap -p > "shots/$1.png"; }
+adb install "$apk"
+adb logcat -c
+adb shell am start -W -n "$id/.MainActivity"
+sleep 40; snap 1-title
+read -r w h < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/')
+adb shell input tap $((w / 2)) $((h * 94 / 100)); sleep 6; snap 2-day
+adb shell input tap $((w / 2)) $((h * 68 / 100)); sleep 30
+adb shell input swipe $((w * 19 / 100)) $((h * 90 / 100)) $((w * 19 / 100)) $((h * 90 / 100)) 2500 & sleep 1.2; snap 3-cow; wait $!
+adb shell pidof "$id"
+adb logcat -d > shots/log.txt
+! grep -E "FATAL EXCEPTION|Uncaught" shots/log.txt
