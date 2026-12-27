@@ -22,7 +22,7 @@ export const STATIONS = [
     },
   },
   {
-    id: 'human', level: 0.75, at: '89.2', name: 'Human FM', does: 'People singing about cows, all of it made by AI', host: 118,
+    id: 'human', level: 0.75, at: '89.2', name: 'Human FM', does: 'Dance music about cows, sung and played by AI', host: 118,
     songs: ['Calm as a Pond', 'Little Cow, Big Cream', 'Watch Her Feet', 'Doris Will Not Be Hurried', 'Morag, Lift Up Your Hair', 'Four Time Champion'],
     // The only station with records (audio/songs, made by tools/songs). Each cow has her own, near the pace she likes.
     records: [{ cow: 'daisy', bpm: 111.5 }, { cow: 'buttercup', bpm: 140 }, { cow: 'pepper', bpm: 118 }, { cow: 'doris', bpm: 85.8 }, { cow: 'morag', bpm: 102.3 }, { cow: 'duchess', bpm: 125 }],
@@ -186,12 +186,15 @@ export class Radio {
       low.connect(warm).connect(box).connect(high).connect(g).connect(this.sound.out);
       this.speaker = low;
       this.level = g;
-      this.ends = [low, high];
+      this.ends = [low, high, box];
       this.hiss = this.sound.loopNoise('bandpass', 2600, 0.5);
     }
-    this.ends[0].frequency.value = this.clear ? 70 : 190;
-    this.ends[1].frequency.value = this.clear ? 9000 : 4600;
     const on = this.station !== null && !!STATIONS[this.station];
+    // Records come through a far bigger speaker than would fit in the box. Dance music is nothing without its bass.
+    const [low, high, box] = on && STATIONS[this.station].records ? [38, this.clear ? 16000 : 11000, 0] : [this.clear ? 70 : 190, this.clear ? 9000 : 4600, 4];
+    this.ends[0].frequency.value = low;
+    this.ends[1].frequency.value = high;
+    this.ends[2].gain.value = box;
     this.hiss.gain.setTargetAtTime(on && !this.clear ? 0.006 : 0, t, 0.05);
     if (turned) this.between();
     if (!on) return;
