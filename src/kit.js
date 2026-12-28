@@ -63,32 +63,6 @@ export function setPlain(scene, plain) {
 //   fragment.rough changes roughnessFactor
 //   fragment.bump  sets `rise`, a height in metres, which the light then picks out
 //   fragment.glow  adds light at the end (outgoingLight)
-// The plain picture looks each dot's shadow up once in place of five times, and works its shine out the short way,
-// as most games for phones do. Things that mirror the sky still get the long sum.
-const SHADOWS = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+[\s\S]*?\) \* 0\.2;/, (long) => `
-  #ifdef PLAIN
-    shadow = texture(shadowMap, shadowCoord.xyz);
-  #else
-    ${long}
-  #endif`);
-const LIGHTS = `${THREE.ShaderChunk.lights_physical_pars_fragment}
-  #if defined(PLAIN) && !defined(USE_ENVMAP) && !defined(USE_CLEARCOAT) && !defined(USE_SHEEN)
-    void shortDirect(const in IncidentLight light, const in vec3 at, const in vec3 n, const in vec3 eye, const in vec3 coat, const in PhysicalMaterial m, inout ReflectedLight lit) {
-      vec3 power = saturate(dot(n, light.direction)) * light.color, h = normalize(light.direction + eye);
-      float nh = saturate(dot(n, h)), lh = saturate(dot(light.direction, h)), a = m.roughness * m.roughness, a2 = a * a, d = nh * nh * (a2 - 1.) + 1.;
-      lit.directSpecular += power * m.specularColor * (a2 * RECIPROCAL_PI / (max(.1, lh * lh) * (m.roughness + .5) * d * d * 4.));
-      lit.directDiffuse += power * BRDF_Lambert(m.diffuseContribution);
-    }
-    void shortDiffuse(const in vec3 power, const in vec3 at, const in vec3 n, const in vec3 eye, const in vec3 coat, const in PhysicalMaterial m, inout ReflectedLight lit) {
-      lit.indirectDiffuse += power * BRDF_Lambert(m.diffuseContribution);
-    }
-    #undef RE_Direct
-    #undef RE_IndirectDiffuse
-    #undef RE_IndirectSpecular
-    #define RE_Direct shortDirect
-    #define RE_IndirectDiffuse shortDiffuse
-  #endif`;
-
 export function matte(options = {}, { vertex = {}, fragment = {}, uniforms = {} } = {}) {
   const Kind = 'clearcoat' in options || 'sheen' in options ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const material = new Kind({ roughness: 0.82, metalness: 0, ...options });
@@ -111,8 +85,6 @@ export function matte(options = {}, { vertex = {}, fragment = {}, uniforms = {} 
           return normalize(abs(det) * n - sign(det) * (dFdx(rise) * a + dFdy(rise) * b));
         }
         ${fragment.head || ''}`)
-      .replace('#include <shadowmap_pars_fragment>', () => SHADOWS)
-      .replace('#include <lights_physical_pars_fragment>', () => LIGHTS)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${fragment.body || ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fragment.rough || ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fragment.bump ? `#ifndef PLAIN\n{ float rise = 0.; ${fragment.bump}\n normal = raise(normal, rise); }\n#endif` : ''}`)

@@ -24,7 +24,9 @@ sudo chmod a+rw /dev/kvm
 yes | sdkmanager --licenses > /dev/null || true
 sdkmanager emulator platform-tools "$image" > /dev/null
 echo no | avdmanager create avd -n cow -k "$image" -d pixel_7 --force > /dev/null
-emulator -avd cow -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+# The newer of the simulator's software graphics engines. The old one, swiftshader_indirect, now and then crashes inside
+# code it has written itself, and takes the whole simulated phone with it.
+emulator -avd cow -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -memory 4096 > emulator.log 2>&1 &
 phone=$!
 sleep 15
 kill -0 "$phone" || { echo 'The simulated phone stopped as it started.'; exit 1; }
